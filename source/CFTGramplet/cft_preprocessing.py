@@ -241,7 +241,8 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
     # A biological child of just one known parent still establishes that
     # individual's descendant status, but is not shown as a couple's child.
     children_by_parents = {}
-    descendant_ids = set()
+    descendant_ids = {p['id'] for p in people.values()
+                      if p.get('has_biological_descendants', False)}
     for p in people.values():
         for father, mother in set(p['biological_parent_pairs']):
             descendant_ids.update(x for x in (father, mother) if x)

@@ -25,7 +25,7 @@ The CFT visualization implements the design introduced in the 2019 paper in *Inf
 
 ## Data flow and conventions
 
-1. The adapter lazily reads the active database into a shared people and family snapshot. The snapshot is reused while the database records and name formats are unchanged.
+1. The adapter follows the active person’s family handles to read only the required ancestor couples, their biological children, and the family references needed to classify descendants. The scoped snapshot is reused for the same person and generation depth while database records and name formats are unchanged.
 2. For each complete root couple of the active person, preprocessing builds the binary couple slots, including one auxiliary generation.
 3. The renderer draws visible couples once (type-3 collapse), then draws the connectors from the child anchors to the correct descendant boxes.
 4. The GTK controller manages the selected scene. Each viewport has its own zoom and pan; the inverse transform maps clicks to the renderer's hit regions. Person details are read directly from the database using stored handles.
@@ -293,7 +293,7 @@ Increase outward offsets by 20% relative to 1.0.49 and lower the departure contr
 
 ## Shared database snapshot (1.0.56)
 
-The adapter retains one in-memory snapshot for the active database, shared across CFT controllers. Preprocessing treats these mappings as read-only. Person, family, event and place add/update/delete/rebuild signals invalidate the snapshot before scheduling a refresh. Record-triggered refreshes are coalesced on the GTK idle loop so several controllers can reuse the next snapshot. A different database, database closure or destruction of the last controller releases cached data. The name format configuration is checked on each access because the snapshot contains displayed names. No processed scenes or renderer geometry are cached in this release.
+The adapter originally retained one in-memory snapshot for the active database. The scoped snapshot introduced in step 9 instead retains one active person and generation depth, shared across CFT controllers. Preprocessing treats these mappings as read-only. Person, family, event and place add/update/delete/rebuild signals invalidate the snapshot before scheduling a refresh. Record-triggered refreshes are coalesced on the GTK idle loop so several controllers can reuse the next snapshot. A different database, database closure or destruction of the last controller releases cached data. The name format configuration is checked on each access because the snapshot contains displayed names. No processed scenes or renderer geometry are cached in this release.
 
 ## Long-arrow curvature refinement (1.0.57)
 

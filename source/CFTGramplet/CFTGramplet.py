@@ -1403,7 +1403,7 @@ class CFTGramplet(Gramplet):
 
     def _build_scenes(self, db, person):
         """Build one CFT scene per complete root couple of the active person."""
-        people, families, _warnings = SNAPSHOTS.get(db)
+        people, families, _warnings = SNAPSHOTS.get(db, person, self.generations + 2)
         tree_name = db.get_dbname() or ''
         roots = [families[fh] for fh in person.get_family_handle_list() if fh in families]
         for f in sorted(roots, key=lambda item: marriage_date_key(item['date'])):

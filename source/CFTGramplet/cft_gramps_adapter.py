@@ -168,24 +168,51 @@ def life_event_dates(db, person):
     return dates
 
 
-def snapshot(db):
-    """Read people and families once and return (people, families, warnings).
+class ScopedReader:
+    """Follow Gramps handles for one active person's CFTs, not the whole tree.
 
-    Family records distinguish married, divorced, annulled and other unions.
-    Multiple records for the same partner are merged for the central glyph;
-    Gramps records are not modified.
+    Raw records are memoized only for this read. Normalized records are built
+    only for the couples and their displayed children. Extra family links are
+    inspected to classify biological parentage and descendant status.
     """
-    people = {}
-    handles = {}
-    family_data = {}
-    biological_families = {}
-    warnings = []
-    persons = list(db.iter_people())
-    for person in persons:
-        handles[person.handle] = person.get_gramps_id()
-    for family in db.iter_families():
-        hid = handles.get(family.get_father_handle(), '')
-        mid = handles.get(family.get_mother_handle(), '')
+
+    def __init__(self, db):
+        self.db = db
+        self.persons = {}
+        self.families = {}
+        self.family_data = {}
+        self.links = {}
+        self.parents = {}
+        self.warnings = []
+
+    def person(self, handle):
+        if handle not in self.persons:
+            self.persons[handle] = (self.db.get_person_from_handle(handle)
+                                    if handle and self.db.has_person_handle(handle) else None)
+        return self.persons[handle]
+
+    def family(self, handle):
+        if handle not in self.families:
+            self.families[handle] = (self.db.get_family_from_handle(handle)
+                                     if handle and self.db.has_family_handle(handle) else None)
+        return self.families[handle]
+
+    def person_id(self, handle):
+        person = self.person(handle)
+        return person.get_gramps_id() if person is not None else ''
+
+    def family_record(self, handle):
+        if handle not in self.family_data:
+            family = self.family(handle)
+            if family is None:
+                return None
+            self.family_data[handle] = self.read_union(family)
+        return self.family_data[handle]
+
+    def read_union(self, family):
+        db = self.db
+        hid = self.person_id(family.get_father_handle())
+        mid = self.person_id(family.get_mother_handle())
         marriage = None
         split = None
         has_marriage = False
@@ -206,45 +233,69 @@ def snapshot(db):
                     split = latest_date(split, candidate)
                     split_status = 'A' if kind == EventType.ANNULMENT else 'D'
         status = split_status or ('M' if has_marriage or is_married else 'O')
-        family_data[family.handle] = {'id': family.get_gramps_id(), 'father': hid, 'mother': mid, 'date': marriage, 'split': split, 'status': status}
-        # Gramps records the relationship to each parent independently.
-        # Never infer a birth relationship from family membership alone.
-        for ref in family.get_child_ref_list():
-            child_id = handles.get(ref.ref)
-            if not child_id:
-                continue
-            father = hid if ref.get_father_relation() == ChildRefType.BIRTH else ''
-            mother = mid if ref.get_mother_relation() == ChildRefType.BIRTH else ''
-            if father or mother:
-                biological_families.setdefault(child_id, []).append(
-                    (family.handle, father, mother))
-    for person in persons:
-        pid = handles[person.handle]
+        return {'id': family.get_gramps_id(), 'father': hid, 'mother': mid, 'date': marriage, 'split': split, 'status': status}
+
+    def biological_links(self, handle):
+        """Map child handles to biological parent handle pairs in this family."""
+        if handle not in self.links:
+            links = {}
+            family = self.family(handle)
+            if family is not None:
+                fh, mh = family.get_father_handle(), family.get_mother_handle()
+                father = fh if self.person(fh) is not None else ''
+                mother = mh if self.person(mh) is not None else ''
+                for ref in family.get_child_ref_list():
+                    if not ref.ref or not self.db.has_person_handle(ref.ref):
+                        continue
+                    f = father if ref.get_father_relation() == ChildRefType.BIRTH else ''
+                    m = mother if ref.get_mother_relation() == ChildRefType.BIRTH else ''
+                    if f or m:
+                        links.setdefault(ref.ref, []).append((f, m))
+            self.links[handle] = links
+        return self.links[handle]
+
+    def biological_parents(self, handle):
+        if handle not in self.parents:
+            person = self.person(handle)
+            order = dict.fromkeys([person.get_main_parents_family_handle(),
+                                   *person.get_parent_family_handle_list()])
+            biological = [(f, m) for family in order
+                          for f, m in self.biological_links(family).get(handle, ())]
+            complete = list(dict.fromkeys((f, m) for f, m in biological
+                                          if f and m and f != m))
+            if len(complete) > 1:
+                self.warnings.append(f'{person.get_gramps_id()}: multiple biological parental couples; one selected')
+            self.parents[handle] = (complete[0] if complete else ('', ''),
+                                    tuple(dict.fromkeys(biological)))
+        return self.parents[handle]
+
+    def has_biological_descendants(self, person):
+        return any(person.handle in pair
+                   for fh in person.get_family_handle_list()
+                   for pairs in self.biological_links(fh).values()
+                   for pair in pairs)
+
+    def read_person(self, handle):
+        db = self.db
+        person = self.person(handle)
+        pid = person.get_gramps_id()
         birth, birth_date, birth_fallback = vital_event(db, person)
         death, death_date, death_fallback = vital_event(db, person, death=True)
-        biological = biological_families.get(pid, ())
-        # The couple layout requires both biological parents in one record.
-        # Keep all biological links for child membership and descendant status,
-        # but choose one complete parental couple for the binary ancestry.
-        complete = {fh: (father, mother) for fh, father, mother in biological
-                    if father and mother and father != mother}
-        order = [person.get_main_parents_family_handle(),
-                 *person.get_parent_family_handle_list(), *complete]
-        parents = next((complete[fh] for fh in order if fh in complete), ('', ''))
-        if len(set(complete.values())) > 1:
-            warnings.append(f'{pid}: multiple biological parental couples; one selected')
-        biological_pairs = tuple(dict.fromkeys((father, mother)
-                                 for _, father, mother in biological))
+        parents, biological = self.biological_parents(handle)
+        parents = tuple(self.person_id(h) for h in parents)
+        biological_pairs = tuple((self.person_id(f), self.person_id(m))
+                                 for f, m in biological)
         p = {'id': pid, 'handle': person.handle, 'name': displayer.display(person), 'sex': {Person.MALE: 'M', Person.FEMALE: 'F'}.get(person.get_gender(), 'U'),
            'birth': birth_date, 'death': death_date, 'life_events': life_event_dates(db, person), 'alive': 'N' if death is not None else 'Y',
            'birth_fallback': birth.handle if birth_fallback else None, 'death_fallback': death.handle if death_fallback else None,
            'father': parents[0], 'mother': parents[1],
-           'biological_parent_pairs': biological_pairs, 'marriages': []}
+           'biological_parent_pairs': biological_pairs,
+           'has_biological_descendants': self.has_biological_descendants(person), 'marriages': []}
         # Read name components separately from the user's display format.
         primary = person.get_primary_name()
         p['name_parts'] = (primary.get_first_name(), primary.get_surname())
         for fh in person.get_family_handle_list():
-            f = family_data.get(fh)
+            f = self.family_record(fh)
             if not f:
                 continue
             partner = f['mother'] if f['father'] == pid else f['father'] if f['mother'] == pid else ''
@@ -255,13 +306,61 @@ def snapshot(db):
                     p['marriages'].append(m)
                 else:
                     merge_unions(existing, m)
-                    warnings.append(f'{pid}: repeated union with {partner}; combined')
-        people[pid] = p
-    return people, family_data, warnings
+                    self.warnings.append(f'{pid}: repeated union with {partner}; combined')
+        return p
+
+    def read(self, active, generations):
+        """Collect all complete root couples and the auxiliary generation."""
+        from collections import deque
+        self.persons[active.handle] = active
+        queue = deque()
+        for fh in active.get_family_handle_list():
+            family = self.family(fh)
+            if family is None:
+                continue
+            self.family_record(fh)
+            queue.append((family.get_father_handle(), family.get_mother_handle(), generations))
+        required = set()
+        visited = set()
+        while queue:
+            father, mother, remaining = queue.popleft()
+            if not father or not mother or remaining < 1:
+                continue
+            if self.person(father) is None or self.person(mother) is None:
+                continue
+            key = (father, mother, remaining)
+            if key in visited:
+                continue
+            visited.add(key)
+            required.update((father, mother))
+            unions = dict.fromkeys([*self.person(father).get_family_handle_list(),
+                                    *self.person(mother).get_family_handle_list()])
+            for fh in unions:
+                family = self.family(fh)
+                if family is None or (family.get_father_handle(), family.get_mother_handle()) != (father, mother):
+                    continue
+                for child, pairs in self.biological_links(fh).items():
+                    if (father, mother) in pairs:
+                        required.add(child)
+            if remaining > 1:
+                for handle in (father, mother):
+                    (f, m), _ = self.biological_parents(handle)
+                    queue.append((f, m, remaining - 1))
+        # Stable ordering for equal or missing child birth dates.
+        people = {}
+        for handle in sorted(required):
+            p = self.read_person(handle)
+            people[p['id']] = p
+        return people, self.family_data, self.warnings
+
+
+def snapshot(db, person, generations):
+    """Return the bounded, read-only snapshot for an active person."""
+    return ScopedReader(db).read(person, generations)
 
 
 class SnapshotCache:
-    """One read-only snapshot for the active database, shared on GTK's main thread.
+    """One scoped snapshot for the active person, shared on GTK's main thread.
 
     Callers must not mutate the returned mappings. Record-change signals
     invalidate the snapshot before a controller requests another scene.
@@ -275,6 +374,7 @@ class SnapshotCache:
         self._db = None
         self._data = None
         self._name_format = None
+        self._scope = None
 
     def select(self, db):
         """Discard data from a different database, comparing object identity."""
@@ -287,14 +387,16 @@ class SnapshotCache:
         if self._db is db:
             self._data = None
 
-    def get(self, db):
+    def get(self, db, person, generations):
         """Read lazily; reuse data until records or name formats change."""
         self.select(db)
         name_format = (displayer.get_default_format(),
                        tuple(displayer.get_name_format(only_active=False)))
-        if self._data is None or self._name_format != name_format:
+        scope = (person.handle, generations)
+        if self._data is None or self._name_format != name_format or self._scope != scope:
             self._data = None
-            self._data = snapshot(db)
+            self._data = snapshot(db, person, generations)
+            self._scope = scope
             self._name_format = name_format
         return self._data
 
