@@ -18,6 +18,7 @@ Ao contrário das árvores de antepassados convencionais, a CFT permite analisar
 A visualização também pode ajudar a identificar potenciais inconsistências nos dados genealógicos.
 
 ## Primeiros passos
+- A CFT está organizada em torno de casais. Tanto o casal de raiz como os casais de antepassados têm de ter ambos os membros identificados na árvore genealógica. As famílias com apenas um progenitor conhecido não são representadas. Não é necessário existir um registo de casamento.
 - Nas vistas de Pessoas, Relações ou Gráficos, selecione um indivíduo no Gramps e escolha um casal na lista pendente. Os casais e os dados dos casamentos são ordenados pela data de casamento registada; os casamentos sem data aparecem no fim, pela ordem dos registos no Gramps.
 - Defina o número de gerações de antepassados. A geração 0 corresponde ao casal de raiz. Por predefinição, são apresentadas duas gerações de antepassados (três níveis, incluindo a raiz). É possível apresentar até seis gerações de antepassados, mas recomenda-se um máximo de quatro (cinco níveis, incluindo a raiz) para garantir a legibilidade. As linhas tornam-se mais finas nas gerações mais distantes.
 - Abrir janela apresenta uma vista independente e ampliável da mesma CFT, sincronizada com o casal de raiz, o número de gerações e as definições do gramplet. Cada vista tem o seu próprio zoom e deslocamento. Fechar a janela não altera a vista integrada.

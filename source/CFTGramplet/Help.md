@@ -18,6 +18,7 @@ Unlike conventional ancestor charts, the CFT supports the visual analysis of:
 The visualization can also assist genealogists in identifying potential inconsistencies in their data.
 
 ## Getting started
+- The CFT is organized around couples. The root couple and all ancestor couples must have both partners identified in the family tree. Families with only one known parent are not represented. A marriage record is not required.
 - In People, Relationships or Charts, select a person in Gramps and choose a complete root couple from the drop-down list. Couples and marriage details are ordered by recorded marriage date; undated entries appear last, in Gramps record order.
 - Set Ancestor generations using the number control: generation 0 is the root couple, and 2 ancestor generations are shown by default (3 levels including the root). Up to 6 ancestor generations are available; up to 4 (5 including the root) are recommended for legibility. Lines become thinner at greater depths.
 - Open window opens a larger, live view of the same CFT. It follows the selected root, generation count and visual settings of the owning Gramplet. Each canvas has its own zoom and pan. Closing the window does not change the sidebar.
