@@ -410,10 +410,6 @@ msgstr "Visning"
 msgid "Geometry & dates"
 msgstr "Geometri og datoer"
 
-#: CFTGramplet.py:1079
-msgid "Colors"
-msgstr "Farver"
-
 #: CFTGramplet.py:1080
 msgid "Annotation"
 msgstr "Annotation"
@@ -633,25 +629,6 @@ msgid "Show the click, zoom and pan hint when hovering over a CFT canvas."
 msgstr ""
 "Vis tippet om klik, zoom og panorering, når musen holdes over en CFT-flade."
 
-#: CFTGramplet.py:1166
-msgid "Choose the fill color for male individuals and their child symbols."
-msgstr "Vælg fyldfarven for mænd og deres barnesymboler."
-
-#: CFTGramplet.py:1167
-msgid "Choose the fill color for female individuals and their child symbols."
-msgstr "Vælg fyldfarven for kvinder og deres barnesymboler."
-
-#: CFTGramplet.py:1168
-msgid ""
-"Choose the fill color for individuals and children whose sex is unknown."
-msgstr "Vælg fyldfarven for personer og børn med ukendt køn."
-
-#: CFTGramplet.py:1169
-msgid ""
-"Choose the background color of the tree and legend, including exports."
-msgstr ""
-"Vælg baggrundsfarven for træet og signaturforklaringen, også ved eksport."
-
 #: CFTGramplet.py:1172
 msgid "Individual labels font size factor"
 msgstr "Skriftstørrelsesfaktor for enkeltetiketter"
@@ -727,34 +704,6 @@ msgstr "Vis tidligere og senere ægteskaber"
 #: CFTGramplet.py:1217
 msgid "Show interaction hints"
 msgstr "Vis interaktionstips"
-
-#: CFTGramplet.py:1233
-msgid "Male color"
-msgstr "Farve for mand"
-
-#: CFTGramplet.py:1233
-msgid "Female color"
-msgstr "Farve for kvinde"
-
-#: CFTGramplet.py:1233
-msgid "Unknown sex color"
-msgstr "Farve for ukendt køn"
-
-#: CFTGramplet.py:1233
-msgid "Background color"
-msgstr "Baggrundsfarve"
-
-#: CFTGramplet.py:1244
-msgid "Restore default colors"
-msgstr "Gendan standardfarver"
-
-#: CFTGramplet.py:1245
-msgid "Reset only the four colors. Select OK to apply."
-msgstr "Nulstil kun de fire farver. Vælg OK for at anvende."
-
-#: CFTGramplet.py:1248
-msgid "Choose light colors for contrast with dark labels and lines."
-msgstr "Vælg lyse farver for kontrast til mørke etiketter og linjer."
 
 #: CFTGramplet.py:1286
 msgid "CFT — Legend"
@@ -938,3 +887,11 @@ msgstr ""
 #: cft_person_details.py:71
 msgid "Unknown partner"
 msgstr "Ukendt partner"
+
+#: CFTGramplet.py:1210
+msgid "Use Gramps gender colors"
+msgstr "Brug Gramps’ kønsfarver"
+
+#: CFTGramplet.py:1212
+msgid "Use the male, female and unknown sex colors from Gramps. When unchecked, use the original CFT colors."
+msgstr "Brug Gramps’ farver for mand, kvinde og ukendt køn. Hvis feltet ikke er markeret, bruges de oprindelige CFT-farver."

@@ -339,3 +339,7 @@ The figure footer formats the generation date using the Gramps date displayer an
 ### Native Gramps message dialogs
 
 Export validation warnings and export/person-detail/person-edit errors use `WarningDialog` and `ErrorDialog` from `gramps.gui.dialog`. Existing translated messages and retry behavior are preserved. Warning details are escaped because the native warning dialog interprets secondary text as markup; error details remain plain text. No success dialog is added, and the custom export settings dialog is unchanged.
+
+## Native Gramps gender colors
+
+The Geometry & dates tab has one persistent `use_gramps_colors` checkbox, off by default. The former custom color preferences are ignored. The renderer uses the original CFT palette or reads `colors.male-alive`, `colors.female-alive` and `colors.unknown-alive` from the active Gramps color scheme. The same fills apply regardless of vital status, including the legend and exports. The white background and other styling remain unchanged. Global palette changes repaint open CFT canvases when native colors are enabled. Restore defaults returns to the paper palette.

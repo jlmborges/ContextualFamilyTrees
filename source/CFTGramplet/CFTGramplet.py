@@ -22,6 +22,7 @@ interaction, settings, details and export dialogs. Drawing and genealogical
 computations live in separate modules.
 """
 from gramps.gen.plug import Gramplet
+from gramps.gen.config import config
 from gramps.gui.dialog import ErrorDialog, WarningDialog
 from gramps.gen.errors import WindowActiveError
 from gramps.gen.display.name import displayer as name_displayer
@@ -54,7 +55,7 @@ from cft_person_details import details, has_complete_couple
 from cft_cairo_renderer import (paint, hit_person, layout_for, visual_options, DEFAULT_OPTIONS,
                                 paint_legend, export_file, export_options, validate_export, ASPECT,
                                 PAPER_PRESETS, PAPER_LABELS, SCREEN_PRESETS, DEFAULT_EXPORT, page_dimensions, max_dpi, MAX_SIDE,
-                                PAPER_DOI_URL)
+                                PAPER_DOI_URL, GRAMPS_COLOR_KEYS)
 
 
 
@@ -371,6 +372,8 @@ class CFTGramplet(Gramplet):
         panel.show_all()
         self._show_preview_status(_("No family tree open."))
         PREFERENCES.subscribe(self)
+        self._color_signals = [config.connect(key, self._gramps_colors_changed)
+                               for key in ('colors.scheme', *GRAMPS_COLOR_KEYS.values())]
         self._no_database_signal = self.dbstate.connect("no-database", self._clear_snapshot)
 
     @staticmethod
@@ -450,6 +453,13 @@ class CFTGramplet(Gramplet):
                 zoom.cancel_interaction()
                 zoom.redraw()
 
+    def _gramps_colors_changed(self, *_args):
+        """Repaint live canvases when Gramps changes its native palette."""
+        if not self._disposed and self.visual['use_gramps_colors']:
+            self.preview.queue_draw()
+            for _zoom, canvas, _status in self._open_windows.values():
+                canvas.queue_draw()
+
     def _sync_spin(self):
         """Synchronize the generation control without triggering a scene rebuild."""
         previous = self._building
@@ -473,6 +483,8 @@ class CFTGramplet(Gramplet):
     def _destroyed(self, *_args):
         self._disposed = True
         PREFERENCES.unsubscribe(self)
+        for signal in self._color_signals:
+            config.disconnect(signal)
         self.dbstate.disconnect(self._no_database_signal)
         if not PREFERENCES.instances:
             SNAPSHOTS.clear()
@@ -1056,7 +1068,6 @@ class CFTGramplet(Gramplet):
 
         display_grid = page(_('Display'))
         geometry_grid = page(_('Geometry & dates'))
-        colour_grid = page(_('Colors'))
         annotation_grid = page(_('Annotation'))
         annotation_label = Gtk.Label(label=_('Plot annotation (optional)'))
         annotation_label.set_xalign(0)
@@ -1143,10 +1154,6 @@ class CFTGramplet(Gramplet):
             'show_ages': _('Show individual ages when the available dates permit their calculation.'),
             'multiple_marriages': _('Show one tick on the outer edge of the individual box for each previous or subsequent marriage.'),
             'show_interaction_hints': _('Show the click, zoom and pan hint when hovering over a CFT canvas.'),
-            'male_color': _('Choose the fill color for male individuals and their child symbols.'),
-            'female_color': _('Choose the fill color for female individuals and their child symbols.'),
-            'unknown_color': _('Choose the fill color for individuals and children whose sex is unknown.'),
-            'background_color': _('Choose the background color of the tree and legend, including exports.'),
         }
         for index, (key, label, low, high, step, digits) in enumerate((
             ('font_factor', _('Individual labels font size factor'), .5, 2., .1, 1),
@@ -1200,35 +1207,12 @@ class CFTGramplet(Gramplet):
             check.set_tooltip_text(tips[key])
             grid.attach(check, 0, row, 2, 1)
             controls[key] = check
-        grid = colour_grid
-        colour_row = -1
-        def set_colour(widget, value):
-            rgba = Gdk.RGBA()
-            rgba.parse(value)
-            widget.set_rgba(rgba)
-        def get_colour(widget):
-            rgba = widget.get_rgba()
-            return '#%02x%02x%02x' % tuple(round(v * 255) for v in (rgba.red, rgba.green, rgba.blue))
-        colour_keys = ('male_color', 'female_color', 'unknown_color', 'background_color')
-        for row, (key, label) in enumerate(zip(colour_keys, (_('Male color'), _('Female color'), _('Unknown sex color'), _('Background color'))), colour_row + 1):
-            text = Gtk.Label(label=label)
-            text.set_xalign(0)
-            button = Gtk.ColorButton()
-            button.set_use_alpha(False)
-            set_colour(button, self.visual[key])
-            text.set_tooltip_text(tips[key])
-            button.set_tooltip_text(tips[key])
-            grid.attach(text, 0, row, 1, 1)
-            grid.attach(button, 1, row, 1, 1)
-            controls[key] = button
-        restore_colours = Gtk.Button(label=_('Restore default colors'))
-        restore_colours.set_tooltip_text(_('Reset only the four colors. Select OK to apply.'))
-        restore_colours.connect('clicked', lambda *_: [set_colour(controls[key], DEFAULT_OPTIONS[key]) for key in colour_keys])
-        grid.attach(restore_colours, 0, colour_row + 5, 2, 1)
-        colour_note = Gtk.Label(label=_('Choose light colors for contrast with dark labels and lines.'))
-        colour_note.set_xalign(0)
-        colour_note.set_line_wrap(True)
-        grid.attach(colour_note, 0, colour_row + 6, 2, 1)
+        check = Gtk.CheckButton(label=_('Use Gramps gender colors'))
+        check.set_active(self.visual['use_gramps_colors'])
+        check.set_tooltip_text(_('Use the male, female and unknown sex colors from Gramps. '
+                                 'When unchecked, use the original CFT colors.'))
+        geometry_grid.attach(check, 0, 9, 2, 1)
+        controls['use_gramps_colors'] = check
         dlg.show_all()
         try:
             while True:
@@ -1237,8 +1221,6 @@ class CFTGramplet(Gramplet):
                     for key, widget in controls.items():
                         if isinstance(widget, Gtk.CheckButton):
                             widget.set_active(DEFAULT_OPTIONS[key])
-                        elif key in colour_keys:
-                            set_colour(widget, DEFAULT_OPTIONS[key])
                         else:
                             widget.set_value(DEFAULT_OPTIONS[key])
                     span.set_active_id('auto')
@@ -1250,7 +1232,7 @@ class CFTGramplet(Gramplet):
                             widget.update()
                     chosen_span = span.get_active_id()
                     values = {**self.visual, **{key: widget.get_active() if isinstance(widget, Gtk.CheckButton)
-                        else get_colour(widget) if key in colour_keys else widget.get_value() for key, widget in controls.items()}}
+                        else widget.get_value() for key, widget in controls.items()}}
                     values['auto_couple_span'] = chosen_span == 'auto'
                     values['couple_time_span'] = (DEFAULT_OPTIONS['couple_time_span'] if chosen_span == 'auto'
                                                   else int(chosen_span))

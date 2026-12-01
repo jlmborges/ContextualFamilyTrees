@@ -410,10 +410,6 @@ msgstr "Näyttö"
 msgid "Geometry & dates"
 msgstr "Geometria ja päivämäärät"
 
-#: CFTGramplet.py:1079
-msgid "Colors"
-msgstr "Värit"
-
 #: CFTGramplet.py:1080
 msgid "Annotation"
 msgstr "Merkintä"
@@ -634,26 +630,6 @@ msgid "Show the click, zoom and pan hint when hovering over a CFT canvas."
 msgstr ""
 "Näytä napsautus-, zoomaus- ja siirtovihje, kun osoitin on CFT-alueen päällä."
 
-#: CFTGramplet.py:1166
-msgid "Choose the fill color for male individuals and their child symbols."
-msgstr "Valitse miesten ja heidän lapsisymboliensa täyttöväri."
-
-#: CFTGramplet.py:1167
-msgid "Choose the fill color for female individuals and their child symbols."
-msgstr "Valitse naisten ja heidän lapsisymboliensa täyttöväri."
-
-#: CFTGramplet.py:1168
-msgid ""
-"Choose the fill color for individuals and children whose sex is unknown."
-msgstr ""
-"Valitse sellaisten henkilöiden ja lasten täyttöväri, joiden sukupuoli on "
-"tuntematon."
-
-#: CFTGramplet.py:1169
-msgid ""
-"Choose the background color of the tree and legend, including exports."
-msgstr "Valitse sukupuun ja selitteen taustaväri, myös vienneissä."
-
 #: CFTGramplet.py:1172
 msgid "Individual labels font size factor"
 msgstr "Yksittäisten merkintöjen fonttikokokerroin"
@@ -729,36 +705,6 @@ msgstr "Näytä aiemmat ja myöhemmät avioliitot"
 #: CFTGramplet.py:1217
 msgid "Show interaction hints"
 msgstr "Näytä käyttövihjeet"
-
-#: CFTGramplet.py:1233
-msgid "Male color"
-msgstr "Miesten väri"
-
-#: CFTGramplet.py:1233
-msgid "Female color"
-msgstr "Naisten väri"
-
-#: CFTGramplet.py:1233
-msgid "Unknown sex color"
-msgstr "Tuntemattoman sukupuolen väri"
-
-#: CFTGramplet.py:1233
-msgid "Background color"
-msgstr "Taustaväri"
-
-#: CFTGramplet.py:1244
-msgid "Restore default colors"
-msgstr "Palauta oletusvärit"
-
-#: CFTGramplet.py:1245
-msgid "Reset only the four colors. Select OK to apply."
-msgstr "Palauta vain neljä väriä. Ota käyttöön valitsemalla OK."
-
-#: CFTGramplet.py:1248
-msgid "Choose light colors for contrast with dark labels and lines."
-msgstr ""
-"Valitse vaaleat värit, jotta ne erottuvat tummista merkinnöistä ja "
-"viivoista."
 
 #: CFTGramplet.py:1286
 msgid "CFT — Legend"
@@ -945,3 +891,11 @@ msgstr ""
 #: cft_person_details.py:71
 msgid "Unknown partner"
 msgstr "Tuntematon kumppani"
+
+#: CFTGramplet.py:1210
+msgid "Use Gramps gender colors"
+msgstr "Käytä Grampsin sukupuolivärejä"
+
+#: CFTGramplet.py:1212
+msgid "Use the male, female and unknown sex colors from Gramps. When unchecked, use the original CFT colors."
+msgstr "Käytä Grampsin värejä miehille, naisille ja tuntemattomalle sukupuolelle. Jos valintaa ei ole tehty, käytetään alkuperäisiä CFT-värejä."

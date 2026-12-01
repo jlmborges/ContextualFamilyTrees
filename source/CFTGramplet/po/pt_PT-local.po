@@ -397,10 +397,6 @@ msgstr "Apresentação"
 msgid "Geometry & dates"
 msgstr "Geometria e datas"
 
-#: CFTGramplet.py:1079
-msgid "Colors"
-msgstr "Cores"
-
 #: CFTGramplet.py:1080
 msgid "Annotation"
 msgstr "Anotação"
@@ -570,24 +566,6 @@ msgstr "Mostrar uma marca no contorno exterior da caixa de cada indivíduo por c
 msgid "Show the click, zoom and pan hint when hovering over a CFT canvas."
 msgstr "Mostrar a dica de clique, zoom e deslocação ao passar o ponteiro do rato sobre a CFT."
 
-#: CFTGramplet.py:1166
-msgid "Choose the fill color for male individuals and their child symbols."
-msgstr "Escolher a cor de preenchimento dos indivíduos do sexo masculino e dos símbolos dos filhos desse sexo."
-
-#: CFTGramplet.py:1167
-msgid "Choose the fill color for female individuals and their child symbols."
-msgstr "Escolher a cor de preenchimento dos indivíduos do sexo feminino e dos símbolos dos filhos desse sexo."
-
-#: CFTGramplet.py:1168
-msgid ""
-"Choose the fill color for individuals and children whose sex is unknown."
-msgstr "Escolher a cor de preenchimento dos indivíduos e filhos cujo sexo é desconhecido."
-
-#: CFTGramplet.py:1169
-msgid ""
-"Choose the background color of the tree and legend, including exports."
-msgstr "Escolher a cor de fundo da árvore e da legenda, incluindo nas exportações."
-
 #: CFTGramplet.py:1172
 msgid "Individual labels font size factor"
 msgstr "Fator de escala da letra dos indivíduos"
@@ -663,34 +641,6 @@ msgstr "Mostrar casamentos anteriores e posteriores"
 #: CFTGramplet.py:1217
 msgid "Show interaction hints"
 msgstr "Mostrar dicas de interação"
-
-#: CFTGramplet.py:1233
-msgid "Male color"
-msgstr "Cor do sexo masculino"
-
-#: CFTGramplet.py:1233
-msgid "Female color"
-msgstr "Cor do sexo feminino"
-
-#: CFTGramplet.py:1233
-msgid "Unknown sex color"
-msgstr "Cor do sexo desconhecido"
-
-#: CFTGramplet.py:1233
-msgid "Background color"
-msgstr "Cor de fundo"
-
-#: CFTGramplet.py:1244
-msgid "Restore default colors"
-msgstr "Repor cores predefinidas"
-
-#: CFTGramplet.py:1245
-msgid "Reset only the four colors. Select OK to apply."
-msgstr "Repor apenas as quatro cores. Selecione Aceitar para aplicar."
-
-#: CFTGramplet.py:1248
-msgid "Choose light colors for contrast with dark labels and lines."
-msgstr "Escolha cores claras que contrastem com os textos e as linhas escuras."
 
 #: CFTGramplet.py:1286
 msgid "CFT — Legend"
@@ -873,3 +823,11 @@ msgstr "Caixa vazia com contorno tracejado: datas insuficientes; uma marca no co
 #: cft_person_details.py:71
 msgid "Unknown partner"
 msgstr "Cônjuge ou companheiro desconhecido"
+
+#: CFTGramplet.py:1210
+msgid "Use Gramps gender colors"
+msgstr "Usar as cores de sexo do Gramps"
+
+#: CFTGramplet.py:1212
+msgid "Use the male, female and unknown sex colors from Gramps. When unchecked, use the original CFT colors."
+msgstr "Usar as cores do Gramps para os sexos masculino, feminino e desconhecido. Quando desmarcada, utilizar as cores originais da CFT."

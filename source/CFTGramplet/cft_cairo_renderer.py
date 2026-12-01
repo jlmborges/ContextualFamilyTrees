@@ -37,6 +37,13 @@ except ImportError:  # standalone use outside Gramps
 
 MALE = '#c9e6ed'
 FEMALE = '#ffa5a5'
+BACKGROUND = '#ffffff'
+CFT_PALETTE = {'male_color': MALE, 'female_color': FEMALE, 'unknown_color': '#ffffff'}
+GRAMPS_COLOR_KEYS = {
+    'male_color': 'colors.male-alive',
+    'female_color': 'colors.female-alive',
+    'unknown_color': 'colors.unknown-alive',
+}
 INK = '#303030'
 STROKE = '#555555'
 UNION_LINE_WEIGHT = .9
@@ -54,8 +61,7 @@ DEFAULT_OPTIONS = {
     'annotation_width': 30,
     'multiple_marriages': True, 'show_interaction_hints': True, 'max_age': 95,
     'auto_couple_span': True, 'couple_time_span': 100,
-    'male_color': MALE, 'female_color': FEMALE,
-    'unknown_color': '#ffffff', 'background_color': '#ffffff',
+    'use_gramps_colors': False,
 }
 
 OPTION_RANGES = {
@@ -84,7 +90,7 @@ def visual_options(raw=None):
     # Existing preferences retain their previous curvature on both link classes.
     if 'long_arrow_curvature' not in raw:
         result['long_arrow_curvature'] = result['arrow_curvature']
-    for key in ('show_title', 'show_footer', 'show_dates', 'show_ages', 'multiple_marriages', 'show_interaction_hints', 'auto_couple_span'):
+    for key in ('show_title', 'show_footer', 'show_dates', 'show_ages', 'multiple_marriages', 'show_interaction_hints', 'auto_couple_span', 'use_gramps_colors'):
         if isinstance(raw.get(key), bool):
             result[key] = raw[key]
     if isinstance(raw.get('annotation'), str):
@@ -92,16 +98,35 @@ def visual_options(raw=None):
     # Migrate the old right-corner selection without discarding the note.
     if 'annotation_anchor_x' not in raw and raw.get('annotation_position') == 'right':
         result['annotation_anchor_x'] = 98.5 - result['annotation_width']
-    for key in ('male_color', 'female_color', 'unknown_color', 'background_color'):
-        value = raw.get(key)
-        if isinstance(value, str) and len(value) == 7 and value.startswith('#'):
-            try:
-                int(value[1:], 16)
-                if all(c in '0123456789abcdefABCDEF' for c in value[1:]):
-                    result[key] = value.lower()
-            except ValueError:
-                pass
+    # Legacy custom colors are deliberately ignored: CFT has two palette modes.
     return result
+
+
+def gender_palette(use_gramps_colors=False):
+    """Resolve the three fills from the active Gramps scheme, or the paper.
+
+    Use the alive fill colors for every lifespan state, since vital status is
+    encoded separately in CFT. Never persist copies of the Gramps colors.
+    """
+    palette = CFT_PALETTE.copy()
+    if not use_gramps_colors:
+        return palette
+    try:
+        from gramps.gen.config import config
+        scheme = config.get('colors.scheme')
+        if scheme not in (0, 1):
+            return palette
+    except (ImportError, KeyError, TypeError, ValueError):
+        return palette
+    for key, setting in GRAMPS_COLOR_KEYS.items():
+        try:
+            value = config.get(setting)[scheme]
+            if (isinstance(value, str) and len(value) == 7 and value.startswith('#')
+                    and all(c in '0123456789abcdefABCDEF' for c in value[1:])):
+                palette[key] = value.lower()
+        except (KeyError, IndexError, TypeError, ValueError):
+            pass  # Keep the CFT color if the native setting is unavailable.
+    return palette
 
 
 @ dataclass(frozen=True)
@@ -551,6 +576,7 @@ class Painter:
         self.dot_scale = dot_scale
         self.line_scale = line_scale
         self.options = visual_options(options)
+        self.options.update(gender_palette(self.options['use_gramps_colors']))
         self.hit_regions = hit_regions
         self.hit_offset = hit_offset
         self.hit_clip = hit_clip or (0, 0, width, height)
@@ -1352,7 +1378,7 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
     h = w / ASPECT if fit_preview else height
     cr.save()
     try:
-        cr.set_source_rgb(*rgb(opts['background_color']))
+        cr.set_source_rgb(*rgb(BACKGROUND))
         cr.paint()
         cr.translate((width - w) / 2, (height - h) / 2)
         cr.rectangle(0, 0, w, h)
@@ -1717,12 +1743,12 @@ def paint_legend(cr, width, height, pango=None, options=None):
     try:
         opts = visual_options(options)
         opts['arrowhead_factor'] = 2 / 3  # Preserve the original explanatory arrowhead size.
-        male, female = opts['male_color'], opts['female_color']
-        cr.set_source_rgb(*rgb(opts['background_color']))
+        cr.set_source_rgb(*rgb(BACKGROUND))
         cr.paint()
         cr.translate((width - w) / 2, (height - h) / 2)
         p = Painter(cr, w, h, pango, opts)
         p.scale = w / 660
+        male, female = p.options['male_color'], p.options['female_color']
         states = [(state, male if color == MALE else female, label) for state, color, label in LEGEND_STATES]
         p.text(.5, .965, _('Contextual Family Trees — Legend'), 20)
         left, mid, right = .29, .49, .69
@@ -1773,7 +1799,7 @@ def paint_legend(cr, width, height, pango=None, options=None):
         # child statuses below it, in the same order as the child strip.
         # The color key applies to both spouses and children. Equal squares.
         for xx, color, label in ((.12, male, _('Male')), (.38, female, _('Female')),
-                                 (.64, opts['unknown_color'], _('Unknown sex'))):
+                                 (.64, p.options['unknown_color'], _('Unknown sex'))):
             p.rect(xx, .485 - 9 / 760, 18 / 660, 18 / 760, color)
             p.text(xx + .045, .485, label, 14, 'left')
         p.text(.12, .442, _('Children'), 15, 'left')
