@@ -22,31 +22,38 @@ by preprocessing, retaining Gramps handles for interactive record lookup.
 """
 from gramps.gen.lib import Date, EventType, EventRoleType, Person, FamilyRelType
 from gramps.gen.display.name import displayer
-from cft_preprocessing import marriage_date_key
-
-MONTHS = ('', 'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC')
+from cft_preprocessing import CFTDate, marriage_date_key
 
 
-def date_text(d):
-    """Convert a Gramps Date to the legacy date syntax, retaining qualifiers."""
+def normalized_date(d):
+    """Read structured date fields using Gramps' Gregorian conversion.
 
-    def part(t):
-        day, month, year, _ = t
-        if not year:
-            return ''
-        return ' '.join(([str(day)] if day else []) + ([MONTHS[month]] if 0 < month < 13 else []) + [str(year)])
-    start = part(d.get_start_date())
-    if not start:
-        return ''
-    mod = d.get_modifier()
-    if mod in (Date.MOD_RANGE, Date.MOD_SPAN):
-        stop = part(d.get_stop_date())
-        if stop:
-            return f'BET {start} AND {stop}'
-    prefix = {Date.MOD_BEFORE: 'BEF', Date.MOD_AFTER: 'AFT', Date.MOD_ABOUT: 'ABT', Date.MOD_FROM: 'AFT', Date.MOD_TO: 'BEF'}.get(mod, '')
-    if not prefix:
-        prefix = {Date.QUAL_ESTIMATED: 'EST', Date.QUAL_CALCULATED: 'CAL'}.get(d.get_quality(), '')
-    return (prefix + ' ' + start).strip()
+    Never mutate the stored Date. A missing year or text-only date is not
+    usable for a CFT timeline. Gramps supplies the chronological sort value.
+    """
+    if d is None or not d.get_year():
+        return None
+    mod, quality = d.get_modifier(), d.get_quality()
+    has_end = mod in (Date.MOD_RANGE, Date.MOD_SPAN) and bool(d.get_stop_date()[2])
+    # Gramps returns a new Date; incomplete non-Gregorian dates are converted
+    # using its conventional sort date, so avoid implying an exact conversion.
+    partial_conversion = (d.get_calendar() != Date.CAL_GREGORIAN and
+                          not d.get_month())
+    greg = d.to_calendar('gregorian')
+    qualifier = 'range' if has_end else {
+        Date.MOD_BEFORE: 'before', Date.MOD_TO: 'before',
+        Date.MOD_AFTER: 'after', Date.MOD_FROM: 'after',
+        Date.MOD_ABOUT: 'about',
+    }.get(mod, {Date.QUAL_ESTIMATED: 'estimated',
+                Date.QUAL_CALCULATED: 'calculated'}.get(quality, 'exact'))
+    if partial_conversion and qualifier == 'exact':
+        qualifier = 'estimated'
+    if not greg.get_year():
+        return None
+    return CFTDate(year=greg.get_year(), month=greg.get_month(),
+                   day=greg.get_day(),
+                   end_year=greg.get_stop_date()[2] if has_end else None,
+                   qualifier=qualifier, sort_value=d.get_sort_value())
 
 
 def event_from_ref(db, ref):
@@ -57,8 +64,8 @@ def event_from_ref(db, ref):
 
 
 def event_date(event):
-    """Return the normalized date of an event, or an empty string."""
-    return date_text(event.get_date_object()) if event is not None else ''
+    """Return the normalized date of an event, or None."""
+    return normalized_date(event.get_date_object()) if event is not None else None
 
 
 def date_key(value):
@@ -67,13 +74,13 @@ def date_key(value):
 
 
 def earliest_date(a, b):
-    """Return the earliest non-empty date according to the legacy sort key."""
-    return min((x for x in (a, b) if x), key=date_key, default='')
+    """Return the earliest non-empty date according to the chronological sort key."""
+    return min((x for x in (a, b) if x), key=date_key, default=None)
 
 
 def latest_date(a, b):
-    """Return the latest non-empty date according to the legacy sort key."""
-    return max((x for x in (a, b) if x), key=date_key, default='')
+    """Return the latest non-empty date according to the chronological sort key."""
+    return max((x for x in (a, b) if x), key=date_key, default=None)
 
 
 def merge_unions(a, b):
@@ -140,8 +147,8 @@ def snapshot(db):
     for family in db.iter_families():
         hid = handles.get(family.get_father_handle(), '')
         mid = handles.get(family.get_mother_handle(), '')
-        marriage = ''
-        split = ''
+        marriage = None
+        split = None
         has_marriage = False
         split_status = None
         is_married = family.get_relationship() == FamilyRelType.MARRIED

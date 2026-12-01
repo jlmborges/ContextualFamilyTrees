@@ -23,80 +23,70 @@ on Gramps or GTK and never writes to the genealogy database.
 """
 from collections import deque
 from datetime import date
-import re
-
-# Legacy date tokens and date parsing.
-MISSING = {'', 'NA', 'N/A', 'NULL', 'NONE', '163'}
-MONTHS = {m: i for i, m in enumerate(('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'), 1)}
-DATE_TAGS = re.compile(r'\b(BET|AFT|EST|BEF|ABT|CAL)\b', re.I)
-YEARS = re.compile(r'(?<!\d)(\d{4})(?!\d)')
+from dataclasses import dataclass
+from typing import Optional
 
 
-def clean(v):
-    """Normalize legacy missing-value tokens to an empty string."""
-    if v is None:
-        return ''
-    x = str(v).strip()
-    return '' if x.upper() in MISSING else x
+@dataclass(frozen=True)
+class CFTDate:
+    """Calendar-normalized date data; no dependency on Gramps or GEDCOM text."""
+
+    year: int
+    month: int = 0
+    day: int = 0
+    end_year: Optional[int] = None
+    qualifier: str = 'exact'
+    sort_value: int = 0
 
 
 def year(value, which=1):
-    """Extract the first year, second year (which=2), or midpoint (which=3)."""
-    nums = [int(x) for x in YEARS.findall(clean(value))]
-    if not nums:
+    """Return the start year, end year (2), or midpoint (3)."""
+    if value is None:
         return None
-    if which == 2:
-        return nums[1] if len(nums) > 1 else nums[0]
-    if which == 3:
-        return round(sum(nums[:2]) / 2) if len(nums) > 1 else nums[0]
-    return nums[0]
+    if value.end_year is not None:
+        if which == 2:
+            return value.end_year
+        if which == 3:
+            return round((value.year + value.end_year) / 2)
+    return value.year
 
 
 def month(value):
-    """Extract a recognized English month abbreviation for birth ordering."""
-    return next((MONTHS[t] for t in clean(value).upper().split() if t in MONTHS), None)
+    """Return the recorded start month, if known."""
+    return (value.month or None) if value is not None else None
 
 
 def marriage_date_key(value):
-    """Sort normalized marriage dates by recorded start year, month and day.
+    """Sort by the Gramps chronological value, keeping unknown dates last.
 
-    Unknown dates sort last. Missing month/day sort before known ones in
-    the same year/month; Python's stable sort preserves record order for
-    equal keys. Qualified dates and ranges use their recorded start date,
-    not a hypothetical exact wedding date.
+    Missing month/day precede known month/day when their sort values tie.
     """
-    tokens = DATE_TAGS.sub('', clean(value).upper().split(' AND ', 1)[0]).split()
-    if not tokens or not tokens[-1].isdigit() or int(tokens[-1]) <= 0:
-        return (True, 0, 0, 0)
-    y = int(tokens[-1])
-    m = month(' '.join(tokens)) or 0
-    d = int(tokens[0]) if m and len(tokens) == 3 and tokens[0].isdigit() else 0
-    return (False, y, m, d)
+    if value is None:
+        return (True, 0, 0, 0, 0)
+    return (False, value.sort_value, value.year, value.month, value.day)
 
 
 def certainty(value, *, death=False):
     """Classify the recorded date: s=exact, n=missing, a=before, d=after, e=estimated."""
-    if not year(value):
+    if value is None:
         return 'n'
-    tag = DATE_TAGS.search(clean(value))
-    if not tag:
+    tag = value.qualifier
+    if tag == 'exact':
         return 's'
-    tag = tag.group(1).upper()
-    if tag == 'BEF' or (tag == 'BET' and death):
+    if tag == 'before' or (tag == 'range' and death):
         return 'a'
-    if tag in ('AFT', 'BET'):
+    if tag in ('after', 'range'):
         return 'd'
     return 'e'
 
 
 def marriage_year(value):
     """Return the marriage year and the certainty used for drawing its line."""
-    if year(value) is None:
+    if value is None:
         return None, 'n'
-    tag = DATE_TAGS.search(clean(value))
-    if tag and tag.group(1).upper() == 'BET':
+    if value.qualifier == 'range':
         return year(value, 3), 's'
-    return year(value), ('n' if tag else 's')
+    return value.year, ('s' if value.qualifier == 'exact' else 'n')
 
 # Family and individual field construction.
 def other_marriages(person, spouse_id):
@@ -142,7 +132,7 @@ def person_fields(p, prefix, marriage, marriage_c, reference_year, max_age, avg_
     fields.update({f'id_{prefix}': p['id'], f'nome_{prefix}': p['name'], f'name_parts_{prefix}': p.get('name_parts'), f'sex_{prefix}': p.get('sex'), f'pai_{prefix}': p['father'] or None,
                    f'mae_{prefix}': p['mother'] or None, f'nasc_{prefix}': b, f'nasc_{prefix}_month': None, f'nasc_{prefix}_c': bc})
     if d is not None:
-        last = year(p['death'], 2) if 'BET' in p['death'].upper() else d
+        last = year(p['death'], 2) if p['death'].qualifier == 'range' else d
         if b is None:
             b = marriage - wed_age if marriage is not None and marriage_c == 's' else d - avg_age
     elif b is not None:
@@ -260,8 +250,8 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
         slot, generation, hid, mid, ancestor_id = queue.popleft()
         h, w = people.get(hid), people.get(mid)
         marriage = couple_marriage(h, w)
-        cas, cas_c = marriage_year(marriage['date'] if marriage else '')
-        split, split_c = marriage_year(marriage['split'] if marriage else '')
+        cas, cas_c = marriage_year(marriage['date'] if marriage else None)
+        split, split_c = marriage_year(marriage['split'] if marriage else None)
         has_couple = h is not None and w is not None
         r = {'id': slot, 'ger': generation, 'cas': cas, 'cas_c': cas_c if has_couple else None,
            'cas_status': marriage['status'] if marriage else None, 'cas_split': split,
