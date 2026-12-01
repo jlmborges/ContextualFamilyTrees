@@ -51,7 +51,7 @@ The visualization can also assist genealogists in identifying potential inconsis
 
 ## Exporting the visualization
 - Save As exports the complete current CFT, regardless of zoom and pan, as PNG, vector PDF or JPG. It is also available in the independent window.
-- Choose Paper for printing (physical dimensions and DPI), Screen for 16:9 presets or custom pixel dimensions, or Custom. Export font size is independent of the on-screen preview; title size and colors are shared with Settings. The title is the same automatic title as in the preview; use Show title in Settings to include or hide it; hiding the title gives the tree more vertical space. Show tree name and generation date independently includes a lower-right footer with the source family tree and the date the figure is generated (YYYY-MM-DD). The export uses the actual export date. The article citation is centered below the preview only and is not included in exported figures.
+- Choose Paper for printing (Gramps paper sizes, physical dimensions and DPI), Screen for 16:9 presets or custom pixel dimensions, or Custom. Export font size is independent of the on-screen preview; title size and colors are shared with Settings. The title is the same automatic title as in the preview; use Show title in Settings to include or hide it; hiding the title gives the tree more vertical space. Show tree name and generation date independently includes a lower-right footer with the source family tree and the date the figure is generated (YYYY-MM-DD). The export uses the actual export date. The article citation is centered below the preview only and is not included in exported figures.
 
 ## Further reading and examples
 ### Contextual Family Tree Visualization Design

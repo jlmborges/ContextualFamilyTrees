@@ -1412,9 +1412,33 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
 
 
 # Export profiles and physical/pixel dimension validation.
-PAPER_PRESETS = {'A2': (420., 594.), 'A3': (297., 420.),
-                 'A4': (210., 297.), 'A5': (148., 210.),
-                 'A6': (105., 148.), 'A7': (74., 105.)}
+def _paper_catalog():
+    """Use Gramps' report paper catalog (cm), converted to CFT units (mm).
+
+    Use only the native catalog when available. Standalone use has a small fallback.
+    Gramps' Custom Size sentinel is excluded: CFT has its own custom mode.
+    """
+    sizes, labels = {}, {}
+    try:
+        from gramps.gen.plug.report._paper import paper_sizes
+    except ImportError:  # standalone use outside Gramps
+        paper_sizes = ()
+    for paper in paper_sizes:
+        name = paper.get_name()
+        w, h = paper.get_width(), paper.get_height()
+        if not name or not all(math.isfinite(v) and v > 0 for v in (w, h)):
+            continue
+        sizes[name] = (round(min(w, h) * 10, 6), round(max(w, h) * 10, 6))
+        labels[name] = getattr(paper, 'trans_pname', None) or name
+    if not sizes:
+        sizes = {'A3': (297., 420.), 'A4': (210., 297.)}
+        labels = {name: name for name in sizes}
+    return sizes, labels
+
+
+PAPER_PRESETS, PAPER_LABELS = _paper_catalog()
+# Preserve the dimensions of old saved A6/A7 profiles without listing them.
+_RETIRED_PAPER_SIZES = {'A6': (105., 148.), 'A7': (74., 105.)}
 SCREEN_PRESETS = {'Standard': (1920, 1080), 'High': (3840, 2160),
                   'Very high': (7680, 4320), 'Ultra high': (12288, 6912)}
 # Preserve previously saved resolutions, including retired presets.
@@ -1514,7 +1538,7 @@ def export_options(raw=None):
     old = raw.get('format')
     if 'mode' not in raw and old:
         raw = dict(raw)
-        if old in PAPER_PRESETS:
+        if old in PAPER_PRESETS or old in _RETIRED_PAPER_SIZES:
             raw.update(mode='paper', paper=old, orientation='landscape')
         elif old == 'GR':
             raw.update(mode='custom', unit='mm', width=600., height=600. / ASPECT)
@@ -1522,6 +1546,13 @@ def export_options(raw=None):
             raw.update(mode='custom', unit=old)
     try:
         result.update({k: raw[k] for k in result if k in raw})
+        if result['paper'] not in PAPER_PRESETS and result['paper'] in _RETIRED_PAPER_SIZES:
+            if result['mode'] == 'paper':
+                w, h = _RETIRED_PAPER_SIZES[result['paper']]
+                if result['orientation'] == 'landscape':
+                    w, h = h, w
+                result.update(mode='custom', unit='mm', width=w, height=h)
+            result['paper'] = DEFAULT_EXPORT['paper']
         if result['screen'] in LEGACY_SCREEN_WIDTHS:
             w = raw.get('screen_width', LEGACY_SCREEN_WIDTHS[result['screen']])
             result['screen_width'] = w

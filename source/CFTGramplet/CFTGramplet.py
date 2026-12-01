@@ -52,7 +52,7 @@ from cft_gramps_adapter import SNAPSHOTS
 from cft_person_details import details, has_complete_couple
 from cft_cairo_renderer import (paint, hit_person, layout_for, visual_options, DEFAULT_OPTIONS,
                                 paint_legend, export_file, export_options, validate_export, ASPECT,
-                                PAPER_PRESETS, SCREEN_PRESETS, DEFAULT_EXPORT, page_dimensions, max_dpi, MAX_SIDE,
+                                PAPER_PRESETS, PAPER_LABELS, SCREEN_PRESETS, DEFAULT_EXPORT, page_dimensions, max_dpi, MAX_SIDE,
                                 PAPER_DOI_URL)
 
 
@@ -822,7 +822,7 @@ class CFTGramplet(Gramplet):
             return widget
         file_type = combo([('png', _('PNG image')), ('pdf', _('PDF (vector)')), ('jpg', _('JPEG image'))])
         mode = combo([('paper', _('Paper (print)')), ('screen', _('Screen (16:9)')), ('custom', _('Custom'))])
-        paper = combo([(key, key) for key in PAPER_PRESETS])
+        paper = combo([(key, PAPER_LABELS[key]) for key in PAPER_PRESETS])
         orientation = combo([('landscape', _('Landscape')), ('portrait', _('Portrait'))])
         screen = combo([(key, _SCREEN_LABELS.get(key, key)) for key in SCREEN_PRESETS] + [('custom', _('Custom'))])
         screen_width = spin(178, MAX_SIDE, 1)
