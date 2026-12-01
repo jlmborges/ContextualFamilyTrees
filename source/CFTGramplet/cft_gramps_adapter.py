@@ -20,7 +20,10 @@
 Converts event dates and family relationships into the compact format used
 by preprocessing, retaining Gramps handles for interactive record lookup.
 """
+from dataclasses import replace
+
 from gramps.gen.lib import Date, EventType, EventRoleType, Person, FamilyRelType
+from gramps.gen.utils.db import get_birth_or_fallback, get_death_or_fallback
 from gramps.gen.display.name import displayer
 from cft_preprocessing import CFTDate, marriage_date_key
 
@@ -66,6 +69,41 @@ def event_from_ref(db, ref):
 def event_date(event):
     """Return the normalized date of an event, or None."""
     return normalized_date(event.get_date_object()) if event is not None else None
+
+
+def vital_event(db, person, *, death=False):
+    """Return a vital event, its CFT date, and whether it is an alternative.
+
+    Gramps chooses the primary birth/death event or an accepted fallback.
+    If that event is undated, look for a dated primary fallback using the
+    same native event-type predicates and event order. A dated actual
+    birth/death always takes precedence. An undated death-related event
+    still provides evidence that the person is deceased.
+    """
+    lookup = get_death_or_fallback if death else get_birth_or_fallback
+    actual_type = EventType.DEATH if death else EventType.BIRTH
+    event = lookup(db, person)
+    value = event_date(event)
+    if event is not None and value is None:
+        for ref in person.get_primary_event_ref_list():
+            candidate = event_from_ref(db, ref)
+            if candidate is None or not ref.get_role().is_primary():
+                continue
+            kind = candidate.get_type()
+            is_fallback = (kind.is_death_fallback() if death
+                           else kind.is_birth_fallback())
+            if not is_fallback:
+                continue
+            dated = event_date(candidate)
+            if dated is not None:
+                event, value = candidate, dated
+                break
+    alternative = event is not None and event.get_type() != actual_type
+    if alternative and value is not None:
+        # The date describes another event, not the actual birth/death.
+        # Use the existing approximate label, without missing-date dots.
+        value = replace(value, qualifier='estimated', end_year=None)
+    return event, value, alternative
 
 
 def date_key(value):
@@ -170,13 +208,14 @@ def snapshot(db):
         family_data[family.handle] = {'id': family.get_gramps_id(), 'father': hid, 'mother': mid, 'date': marriage, 'split': split, 'status': status}
     for person in persons:
         pid = handles[person.handle]
-        birth = event_from_ref(db, person.get_birth_ref())
-        death = event_from_ref(db, person.get_death_ref())
+        birth, birth_date, birth_fallback = vital_event(db, person)
+        death, death_date, death_fallback = vital_event(db, person, death=True)
         parents = family_data.get(person.get_main_parents_family_handle(), {})
         if len(person.get_parent_family_handle_list()) > 1:
             warnings.append(f'{pid}: main parental family used')
         p = {'id': pid, 'handle': person.handle, 'name': displayer.display(person), 'sex': {Person.MALE: 'M', Person.FEMALE: 'F'}.get(person.get_gender(), 'U'),
-           'birth': event_date(birth), 'death': event_date(death), 'life_events': life_event_dates(db, person), 'alive': 'N' if death is not None else 'Y',
+           'birth': birth_date, 'death': death_date, 'life_events': life_event_dates(db, person), 'alive': 'N' if death is not None else 'Y',
+           'birth_fallback': birth.handle if birth_fallback else None, 'death_fallback': death.handle if death_fallback else None,
            'father': parents.get('father', ''), 'mother': parents.get('mother', ''), 'marriages': []}
         # Read name components separately from the user's display format.
         primary = person.get_primary_name()
