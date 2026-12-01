@@ -239,14 +239,6 @@ msgstr "Näyttö (16:9)"
 msgid "Custom"
 msgstr "Mukautettu"
 
-#: CFTGramplet.py:843
-msgid "Landscape"
-msgstr "Vaaka"
-
-#: CFTGramplet.py:843
-msgid "Portrait"
-msgstr "Pysty"
-
 #: CFTGramplet.py:848
 msgid "Millimeters (mm)"
 msgstr "Millimetrit (mm)"
@@ -270,10 +262,6 @@ msgstr "Vie kohteeseen"
 #: CFTGramplet.py:858
 msgid "Paper size"
 msgstr "Paperikoko"
-
-#: CFTGramplet.py:859
-msgid "Orientation"
-msgstr "Suunta"
 
 #: CFTGramplet.py:859
 msgid "Image resolution"
@@ -899,3 +887,7 @@ msgstr "Käytä Grampsin sukupuolivärejä"
 #: CFTGramplet.py:1212
 msgid "Use the male, female and unknown sex colors from Gramps. When unchecked, use the original CFT colors."
 msgstr "Käytä Grampsin värejä miehille, naisille ja tuntemattomalle sukupuolelle. Jos valintaa ei ole tehty, käytetään alkuperäisiä CFT-värejä."
+
+#: cft_cairo_renderer.py:1509
+msgid "Width must be greater than height."
+msgstr "Leveyden on oltava korkeutta suurempi."

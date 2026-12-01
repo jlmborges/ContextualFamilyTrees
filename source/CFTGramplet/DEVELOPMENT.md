@@ -326,7 +326,11 @@ Given-name labels also keep particles such as `van`, `von` and `de` together wit
 
 ### Native paper sizes
 
-The export dialog uses the Gramps report paper catalog (`gramps.gen.plug.report._paper.paper_sizes`), converting centimeters to millimeters and using localized paper names when available. The custom-size sentinel is excluded. Only native paper sizes are listed in Gramps; a minimal fallback is used for standalone renderer tests. Saved A6/A7 profiles are migrated to custom physical dimensions if those sizes are absent from the native catalog. Orientation, DPI checks, screen (16:9) and custom export modes are unchanged.
+The export dialog uses the Gramps report paper catalog (`gramps.gen.plug.report._paper.paper_sizes`), converting centimeters to millimeters and using localized paper names when available. The custom-size sentinel is excluded. Only native paper sizes are listed in Gramps; a minimal fallback is used for standalone renderer tests. Saved A6/A7 profiles are migrated to custom physical dimensions if those sizes are absent from the native catalog. DPI checks, screen (16:9) and custom export modes were unchanged at this step.
+
+### Landscape exports and automatic file names
+
+Paper exports always use landscape orientation; the old orientation setting is ignored. Custom width must exceed height; saved portrait custom dimensions are swapped on migration. Automatic file names append the paper identifier or width × height and units, updating when the profile changes while preserving manual names. File extensions follow the selected file type.
 
 ### Native PNG resolution metadata
 

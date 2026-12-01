@@ -54,7 +54,7 @@ from cft_gramps_adapter import SNAPSHOTS
 from cft_person_details import details, has_complete_couple
 from cft_cairo_renderer import (paint, hit_person, layout_for, visual_options, DEFAULT_OPTIONS,
                                 paint_legend, export_file, export_options, validate_export, ASPECT,
-                                PAPER_PRESETS, PAPER_LABELS, SCREEN_PRESETS, DEFAULT_EXPORT, page_dimensions, max_dpi, MAX_SIDE,
+                                PAPER_PRESETS, PAPER_LABELS, SCREEN_PRESETS, DEFAULT_EXPORT, page_dimensions, export_name_suffix, max_dpi, MAX_SIDE,
                                 PAPER_DOI_URL, GRAMPS_COLOR_KEYS)
 
 
@@ -827,7 +827,8 @@ class CFTGramplet(Gramplet):
         filename = Gtk.Entry()
         filename.set_hexpand(True)
         filename.set_width_chars(44)
-        filename.set_text(self._export_filename(stem, self.export_settings['file_type']))
+        # The first valid refresh sets the automatic name.
+        automatic_name = ['']
         def combo(items):
             widget = Gtk.ComboBoxText()
             for key, label in items:
@@ -841,7 +842,6 @@ class CFTGramplet(Gramplet):
         file_type = combo([('png', _('PNG image')), ('pdf', _('PDF (vector)')), ('jpg', _('JPEG image'))])
         mode = combo([('paper', _('Paper (print)')), ('screen', _('Screen (16:9)')), ('custom', _('Custom'))])
         paper = combo([(key, PAPER_LABELS[key]) for key in PAPER_PRESETS])
-        orientation = combo([('landscape', _('Landscape')), ('portrait', _('Portrait'))])
         screen = combo([(key, _SCREEN_LABELS.get(key, key)) for key in SCREEN_PRESETS] + [('custom', _('Custom'))])
         screen_width = spin(178, MAX_SIDE, 1)
         screen_height = Gtk.Label()
@@ -857,7 +857,7 @@ class CFTGramplet(Gramplet):
         for i, (key, label, widget) in enumerate([
             ('name', _('File name'), filename), ('type', _('File format'), file_type),
             ('mode', _('Export for'), mode), ('paper', _('Paper size'), paper),
-            ('orientation', _('Orientation'), orientation), ('screen', _('Image resolution'), screen),
+            ('screen', _('Image resolution'), screen),
             ('screen_width', _('Width (px)'), screen_width), ('screen_height', _('Height (px)'), screen_height),
             ('unit', _('Units'), unit), ('width', _('Width'), width), ('height', _('Height'), height),
             ('dpi', _('Resolution (DPI)'), dpi), ('quality', _('JPEG quality'), quality),
@@ -895,7 +895,7 @@ class CFTGramplet(Gramplet):
             physical = mode.get_active_id() == 'paper' or (is_custom and not pixels)
             raster = file_type.get_active_id() != 'pdf'
             return {'mode': mode.get_active_id(), 'paper': paper.get_active_id(),
-                    'orientation': orientation.get_active_id(), 'screen': screen.get_active_id(),
+                    'screen': screen.get_active_id(),
                     'screen_width': (parsed(screen_width, True) if mode.get_active_id() == 'screen' and screen.get_active_id() == 'custom' else SCREEN_PRESETS.get(screen.get_active_id(), (screen_width.get_value_as_int(), 0))[0]),
                     'unit': unit.get_active_id(),
                     'width': parsed(width, pixels) if is_custom else width.get_value(),
@@ -911,6 +911,11 @@ class CFTGramplet(Gramplet):
                 data = values()
                 w, h, u = page_dimensions(data)
                 dims = validate_export(data)
+                suggested = self._export_filename(
+                    f'{stem}_{export_name_suffix(data)}', data['file_type'])
+                if filename.get_text() == automatic_name[0]:
+                    filename.set_text(suggested)
+                automatic_name[0] = suggested
                 if data['mode'] == 'screen':
                     screen_height.set_text(f'{h:,} (16:9)')
                 if data['file_type'] == 'pdf':
@@ -943,7 +948,8 @@ class CFTGramplet(Gramplet):
                 units = unit.get_active_id()
                 kind = file_type.get_active_id()
                 if kind != previous_type[0]:
-                    filename.set_text(self._export_filename(filename.get_text(), kind))
+                    if filename.get_text() != automatic_name[0]:
+                        filename.set_text(self._export_filename(filename.get_text(), kind))
                     previous_type[0] = kind
                 if units != previous_unit[0]:
                     old = previous_unit[0]
@@ -955,8 +961,7 @@ class CFTGramplet(Gramplet):
                         widget.set_digits(0 if units == 'px' else 1)
                         widget.set_value(round(value) if units == 'px' else value)
                     previous_unit[0] = units
-                for key in ('paper', 'orientation'):
-                    show_row(key, selected == 'paper')
+                show_row('paper', selected == 'paper')
                 show_row('screen', selected == 'screen')
                 for key in ('screen_width', 'screen_height'):
                     show_row(key, selected == 'screen' and screen.get_active_id() == 'custom')
@@ -973,7 +978,7 @@ class CFTGramplet(Gramplet):
         def load(data):
             busy[0] = True
             try:
-                for key, widget in [('file_type', file_type), ('mode', mode), ('paper', paper), ('orientation', orientation), ('screen', screen), ('unit', unit)]:
+                for key, widget in [('file_type', file_type), ('mode', mode), ('paper', paper), ('screen', screen), ('unit', unit)]:
                     widget.set_active_id(data[key])
                 previous_unit[0] = data['unit']
                 for widget in (width, height):
@@ -1001,7 +1006,7 @@ class CFTGramplet(Gramplet):
         screen.connect('changed', screen_preset_changed)
         screen_width.connect('changed', screen_width_changed)
         screen_width.connect('value-changed', screen_width_changed)
-        for widget in (mode, paper, orientation, unit, file_type):
+        for widget in (mode, paper, unit, file_type):
             widget.connect('changed', sync)
         for widget in (width, height, dpi, quality, font):
             widget.connect('value-changed', refresh)

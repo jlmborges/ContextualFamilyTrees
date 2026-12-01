@@ -49,6 +49,7 @@ The visualization can also assist genealogists in identifying potential inconsis
 
 ## Exporting the visualization
 - Save As exports the complete current CFT, regardless of zoom and pan, as PNG, vector PDF or JPG. It is also available in the independent window.
+- Exports always use landscape orientation. The suggested file name includes the paper size (e.g. `_A3`) or the dimensions (e.g. `_1920x1080px` or `_420x297mm`). It updates when the format changes unless you edit the name yourself. Custom width must exceed height.
 - Choose Paper for printing (Gramps paper sizes, physical dimensions and DPI), Screen for 16:9 presets or custom pixel dimensions, or Custom. Export font size is independent of the on-screen preview; title size and colors are shared with Settings. The title is the same automatic title as in the preview; use Show title in Settings to include or hide it; hiding the title gives the tree more vertical space. Show tree name and generation date independently includes a lower-right footer with the source family tree and the date the figure is generated (YYYY-MM-DD). The export uses the actual export date. The article citation is centered below the preview only and is not included in exported figures.
 
 ## Further reading and examples

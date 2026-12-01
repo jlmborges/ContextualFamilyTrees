@@ -239,14 +239,6 @@ msgstr "Pantalla (16:9)"
 msgid "Custom"
 msgstr "Personalizado"
 
-#: CFTGramplet.py:843
-msgid "Landscape"
-msgstr "Apaisado"
-
-#: CFTGramplet.py:843
-msgid "Portrait"
-msgstr "Natural"
-
 #: CFTGramplet.py:848
 msgid "Millimeters (mm)"
 msgstr "Milímetros (mm)"
@@ -270,10 +262,6 @@ msgstr "Exportar para"
 #: CFTGramplet.py:858
 msgid "Paper size"
 msgstr "Tamaño del papel"
-
-#: CFTGramplet.py:859
-msgid "Orientation"
-msgstr "Orientación"
 
 #: CFTGramplet.py:859
 msgid "Image resolution"
@@ -908,3 +896,7 @@ msgstr "Usar los colores de sexo de Gramps"
 #: CFTGramplet.py:1212
 msgid "Use the male, female and unknown sex colors from Gramps. When unchecked, use the original CFT colors."
 msgstr "Usar los colores de Gramps para los sexos masculino, femenino y desconocido. Si no se marca, se usan los colores originales de CFT."
+
+#: cft_cairo_renderer.py:1509
+msgid "Width must be greater than height."
+msgstr "La anchura debe ser mayor que la altura."

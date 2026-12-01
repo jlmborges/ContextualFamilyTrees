@@ -234,14 +234,6 @@ msgstr ""
 msgid "Custom"
 msgstr ""
 
-#: CFTGramplet.py:843
-msgid "Landscape"
-msgstr ""
-
-#: CFTGramplet.py:843
-msgid "Portrait"
-msgstr ""
-
 #: CFTGramplet.py:848
 msgid "Millimeters (mm)"
 msgstr ""
@@ -264,10 +256,6 @@ msgstr ""
 
 #: CFTGramplet.py:858
 msgid "Paper size"
-msgstr ""
-
-#: CFTGramplet.py:859
-msgid "Orientation"
 msgstr ""
 
 #: CFTGramplet.py:859
@@ -824,4 +812,8 @@ msgstr ""
 
 #: CFTGramplet.py:1212
 msgid "Use the male, female and unknown sex colors from Gramps. When unchecked, use the original CFT colors."
+msgstr ""
+
+#: cft_cairo_renderer.py:1509
+msgid "Width must be greater than height."
 msgstr ""

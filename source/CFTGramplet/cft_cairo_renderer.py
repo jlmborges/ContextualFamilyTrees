@@ -1477,7 +1477,7 @@ SCREEN_PRESETS = {'Standard': (1920, 1080), 'High': (3840, 2160),
 # Preserve previously saved resolutions, including retired presets.
 LEGACY_SCREEN_WIDTHS = {'HD': 1280, 'Full HD': 1920, 'QHD': 2560,
                         '4K': 3840, '8K': 7680}
-DEFAULT_EXPORT = {'mode': 'paper', 'paper': 'A3', 'orientation': 'landscape',
+DEFAULT_EXPORT = {'mode': 'paper', 'paper': 'A3',
                   'screen': 'Very high', 'screen_width': 7680, 'unit': 'mm', 'width': 420., 'height': 297.,
                   'dpi': 600, 'file_type': 'png', 'jpeg_quality': 95,
                   'font_factor': 1.0}
@@ -1490,9 +1490,7 @@ def page_dimensions(raw):
     mode = raw['mode']
     if mode == 'paper':
         w, h = PAPER_PRESETS[raw['paper']]
-        if raw['orientation'] == 'landscape':
-            w, h = h, w
-        return w, h, 'mm'
+        return max(w, h), min(w, h), 'mm'
     if mode == 'screen':
         preset = raw['screen']
         if preset in SCREEN_PRESETS:
@@ -1507,8 +1505,19 @@ def page_dimensions(raw):
     if mode == 'custom' and raw['unit'] in ('mm', 'px'):
         w, h = float(raw['width']), float(raw['height'])
         if all(math.isfinite(v) and v > 0 for v in (w, h)):
+            if w <= h:
+                raise ValueError(_('Width must be greater than height.'))
             return w, h, raw['unit']
     raise ValueError(_('Choose positive dimensions and a valid export mode.'))
+
+
+def export_name_suffix(raw):
+    """Stable page-format suffix for the suggested export file name."""
+    if raw['mode'] == 'paper':
+        import re
+        return re.sub(r'[^\w-]+', '_', raw['paper']).strip('_')
+    w, h, unit = page_dimensions(raw)
+    return f'{w:g}x{h:g}{unit}'
 
 
 def max_dpi(w, h):
@@ -1572,7 +1581,7 @@ def export_options(raw=None):
     if 'mode' not in raw and old:
         raw = dict(raw)
         if old in PAPER_PRESETS or old in _RETIRED_PAPER_SIZES:
-            raw.update(mode='paper', paper=old, orientation='landscape')
+            raw.update(mode='paper', paper=old)
         elif old == 'GR':
             raw.update(mode='custom', unit='mm', width=600., height=600. / ASPECT)
         elif old in ('px', 'mm'):
@@ -1582,9 +1591,7 @@ def export_options(raw=None):
         if result['paper'] not in PAPER_PRESETS and result['paper'] in _RETIRED_PAPER_SIZES:
             if result['mode'] == 'paper':
                 w, h = _RETIRED_PAPER_SIZES[result['paper']]
-                if result['orientation'] == 'landscape':
-                    w, h = h, w
-                result.update(mode='custom', unit='mm', width=w, height=h)
+                result.update(mode='custom', unit='mm', width=max(w, h), height=min(w, h))
             result['paper'] = DEFAULT_EXPORT['paper']
         if result['screen'] in LEGACY_SCREEN_WIDTHS:
             w = raw.get('screen_width', LEGACY_SCREEN_WIDTHS[result['screen']])
@@ -1592,8 +1599,13 @@ def export_options(raw=None):
             result['screen'] = next((k for k, v in SCREEN_PRESETS.items() if v[0] == w), 'custom')
         elif result['screen'] in SCREEN_PRESETS:
             result['screen_width'] = SCREEN_PRESETS[result['screen']][0]
-        if result['paper'] not in PAPER_PRESETS or result['screen'] not in (*SCREEN_PRESETS, 'custom') or result['orientation'] not in ('portrait', 'landscape') or result['unit'] not in ('mm', 'px'):
+        if result['paper'] not in PAPER_PRESETS or result['screen'] not in (*SCREEN_PRESETS, 'custom') or result['unit'] not in ('mm', 'px'):
             raise ValueError('Invalid preset.')
+        # Migrate saved custom portrait dimensions to landscape.
+        if result['mode'] == 'custom':
+            w, h = float(result['width']), float(result['height'])
+            if w < h:
+                result['width'], result['height'] = h, w
         validate_export(result)
         return result
     except (ValueError, TypeError, KeyError, OverflowError):
