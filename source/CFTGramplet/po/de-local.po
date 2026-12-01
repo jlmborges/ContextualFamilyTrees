@@ -85,16 +85,6 @@ msgstr "Speichern unter…"
 msgid "Ancestor generations"
 msgstr "Vorfahrengenerationen"
 
-#: CFTGramplet.py:316
-msgid "Back"
-msgstr "Zurück"
-
-#: CFTGramplet.py:317
-msgid "Return to the previous CFT, including the sidebar zoom and position"
-msgstr ""
-"Zum vorherigen CFT zurückkehren, einschließlich Zoom und Position der "
-"Seitenleiste"
-
 #: CFTGramplet.py:322
 msgid "Settings"
 msgstr "Einstellungen"

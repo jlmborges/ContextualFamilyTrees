@@ -85,15 +85,6 @@ msgstr "Gem som…"
 msgid "Ancestor generations"
 msgstr "Anegenerationer"
 
-#: CFTGramplet.py:316
-msgid "Back"
-msgstr "Tilbage"
-
-#: CFTGramplet.py:317
-msgid "Return to the previous CFT, including the sidebar zoom and position"
-msgstr ""
-"Vend tilbage til den forrige CFT, inklusive sidepanelets zoom og position"
-
 #: CFTGramplet.py:322
 msgid "Settings"
 msgstr "Indstillinger"

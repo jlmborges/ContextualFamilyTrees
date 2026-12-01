@@ -312,3 +312,8 @@ The adapter retains one in-memory snapshot for the active database, shared acros
 - Adjust the drawing anchor only when necessary; keep saved preferences and font size unchanged.
 - Move the note above the footer and mark exceptionally long notes with an ellipsis if they cannot fit at the selected size.
 - Use the same rule for preview and all export formats, without modifying tree geometry.
+
+## Native Gramps navigation history
+
+- Removed the CFT Back button and its one-step history. Root navigation still selects the active person through Gramps; use native Gramps navigation to return to a previous person. The old CFT-specific restoration of the previous couple and sidebar zoom/pan is no longer provided.
+- Kept viewport restoration after record edits, the independent window and the remaining controls. Earlier development notes describe historical behavior.

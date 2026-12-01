@@ -17,8 +17,8 @@
 
 """One persistent preference set shared by all CFT Gramplet instances.
 
-Navigation history, selected root and viewport transforms deliberately remain
-with the individual controller. Gramps owns the settings file and lifecycle.
+Selected root and viewport transforms deliberately remain with the individual
+controller. Gramps owns navigation history, the settings file and lifecycle.
 """
 from copy import deepcopy
 import json

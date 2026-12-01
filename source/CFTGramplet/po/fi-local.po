@@ -85,14 +85,6 @@ msgstr "Tallenna nimellä…"
 msgid "Ancestor generations"
 msgstr "Esivanhempien sukupolvet"
 
-#: CFTGramplet.py:316
-msgid "Back"
-msgstr "Takaisin"
-
-#: CFTGramplet.py:317
-msgid "Return to the previous CFT, including the sidebar zoom and position"
-msgstr "Palaa edelliseen CFT:hen sivupalkin zoomaus ja sijainti mukaan lukien"
-
 #: CFTGramplet.py:322
 msgid "Settings"
 msgstr "Asetukset"

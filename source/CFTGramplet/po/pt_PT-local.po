@@ -82,14 +82,6 @@ msgstr "Gravar como…"
 msgid "Ancestor generations"
 msgstr "Gerações de antepassados"
 
-#: CFTGramplet.py:316
-msgid "Back"
-msgstr "Voltar"
-
-#: CFTGramplet.py:317
-msgid "Return to the previous CFT, including the sidebar zoom and position"
-msgstr "Voltar à CFT anterior, incluindo o nível de zoom e a posição no painel lateral"
-
 #: CFTGramplet.py:322
 msgid "Settings"
 msgstr "Definições"
