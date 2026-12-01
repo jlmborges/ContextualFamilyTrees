@@ -335,3 +335,7 @@ PNG export uses the native GDK conversion of the Cairo image surface to a pixbuf
 ### Native generation date display
 
 The figure footer formats the generation date using the Gramps date displayer and its configured date format, both in the canvas and in exports. Standalone rendering without Gramps retains ISO formatting. Genealogical year labels and estimation are unchanged.
+
+### Native Gramps message dialogs
+
+Export validation warnings and export/person-detail/person-edit errors use `WarningDialog` and `ErrorDialog` from `gramps.gui.dialog`. Existing translated messages and retry behavior are preserved. Warning details are escaped because the native warning dialog interprets secondary text as markup; error details remain plain text. No success dialog is added, and the custom export settings dialog is unchanged.

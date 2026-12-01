@@ -22,6 +22,7 @@ interaction, settings, details and export dialogs. Drawing and genealogical
 computations live in separate modules.
 """
 from gramps.gen.plug import Gramplet
+from gramps.gui.dialog import ErrorDialog, WarningDialog
 from gramps.gen.errors import WindowActiveError
 from gramps.gen.display.name import displayer as name_displayer
 from gramps.gen.const import GRAMPS_LOCALE as glocale
@@ -621,7 +622,9 @@ class CFTGramplet(Gramplet):
         try:
             info = details(db, handle)
         except Exception as exc:
-            self._export_message(zoom.canvas.get_toplevel(), _("Unable to read person details: {error}").format(error=exc), Gtk.MessageType.ERROR)
+            parent = zoom.canvas.get_toplevel()
+            ErrorDialog("CFT", _("Unable to read person details: {error}").format(error=exc),
+                        parent=parent if isinstance(parent, Gtk.Window) else None)
             return
         if info is None:
             return
@@ -709,8 +712,8 @@ class CFTGramplet(Gramplet):
             # Gramps already manages an open editor for this record.
             pass
         except Exception as exc:
-            self._export_message(parent if isinstance(parent, Gtk.Window) else None,
-                                 _("Unable to edit person: {error}").format(error=exc), Gtk.MessageType.ERROR)
+            ErrorDialog("CFT", _("Unable to edit person: {error}").format(error=exc),
+                        parent=parent if isinstance(parent, Gtk.Window) else None)
 
     def navigate_glyph(self, zoom, pid):
         """Double-click navigation uses the same eligibility as Set as CFT root."""
@@ -778,12 +781,15 @@ class CFTGramplet(Gramplet):
                 # Require the suffix so Gtk's overwrite confirmation applies
                 # to the exact destination rather than an auto-appended name.
                 if not path.lower().endswith(suffixes):
-                    self._export_message(dlg, _("Use a filename ending in {extensions}").format(extensions=' / '.join(suffixes)), Gtk.MessageType.WARNING)
+                    WarningDialog("CFT", GLib.markup_escape_text(
+                        _("Use a filename ending in {extensions}").format(extensions=' / '.join(suffixes))),
+                        parent=dlg)
                     continue
                 try:
                     export_file(path, scene, _PANGO, visual, settings)
                 except Exception as exc:
-                    self._export_message(dlg, _("{file_type} export failed: {error}").format(file_type=kind.upper(), error=f"{type(exc).__name__}: {exc}"), Gtk.MessageType.ERROR)
+                    ErrorDialog("CFT", _("{file_type} export failed: {error}").format(
+                        file_type=kind.upper(), error=f"{type(exc).__name__}: {exc}"), parent=dlg)
                     continue
                 PREFERENCES.change(last_export_dir=os.path.dirname(path), export_settings=settings)
                 break
@@ -1004,27 +1010,18 @@ class CFTGramplet(Gramplet):
                     candidate = values()
                     validate_export(candidate)
                 except (ValueError, TypeError, OverflowError, KeyError) as exc:
-                    self._export_message(dlg, str(exc), Gtk.MessageType.WARNING)
+                    WarningDialog("CFT", GLib.markup_escape_text(str(exc)), parent=dlg)
                     continue
                 name = self._export_filename(filename.get_text(), candidate['file_type'])
                 base = name.rsplit('.', 1)[0] if name else ''
                 if (not base.strip(' .') or re.search(r'[<>:"/\\|?*\x00-\x1f]', name)
                         or re.fullmatch(r'(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])', base.split('.')[0])):
-                    self._export_message(dlg, _('Enter a valid file name, without a folder path.'), Gtk.MessageType.WARNING)
+                    WarningDialog("CFT", GLib.markup_escape_text(
+                        _('Enter a valid file name, without a folder path.')), parent=dlg)
                     continue
                 return candidate, name
         finally:
             dlg.destroy()
-
-    @ staticmethod
-    def _export_message(parent, message, kind):
-        dialog = Gtk.MessageDialog(transient_for=parent, modal=True,
-                                   message_type=kind, buttons=Gtk.ButtonsType.OK,
-                                   text=message)
-        try:
-            dialog.run()
-        finally:
-            dialog.destroy()
 
     def _dialog(self, title):
         parent = self.preview.get_toplevel()
