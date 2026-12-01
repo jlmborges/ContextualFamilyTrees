@@ -293,7 +293,10 @@ class ScopedReader:
            'has_biological_descendants': self.has_biological_descendants(person), 'marriages': []}
         # Read name components separately from the user's display format.
         primary = person.get_primary_name()
-        p['name_parts'] = (primary.get_first_name(), primary.get_surname())
+        p['name_parts'] = (primary.get_first_name(), primary.get_surname(),
+                           tuple((surname.get_prefix(), surname.get_surname(),
+                                  surname.get_connector())
+                                 for surname in primary.get_surname_list()))
         for fh in person.get_family_handle_list():
             f = self.family_record(fh)
             if not f:

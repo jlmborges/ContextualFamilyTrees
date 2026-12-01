@@ -190,26 +190,91 @@ def year_text(year, certain, living=False, current_year=None):
     return {'e': '~', 'a': '<', 'd': '>'}.get(certain, '') + str(int(year))
 
 
-def display_name(name, max_length=7):
-    # Gramps commonly supplies "surname, given names". Do not display a
-    # trailing comma or select a final Portuguese particle as the surname.
-    """Extract the two abbreviated words used inside a CFT person box."""
-    name = str(name or '').strip()
-    if ',' in name:
-        surname, given = name.split(',', 1)
-        a = given.split()
-        b = surname.split()
-        words = [a[0] if a else '', b[-1] if b else '']
-    else:
-        a = name.split()
-        words = [a[0] if a else '', a[-1] if len(a) > 1 else '']
-    return tuple(s[:4] + '.' if len(s) > max_length else s for s in words)
-
-
-
-# Common name particles are not useful as isolated abbreviated name words.
+# Common particles embedded in legacy, unstructured name fields.
 NAME_PARTICLES = frozenset(('de', 'da', 'do', 'e', 'd’', "d'",
-                            'di', 'du', 'la', 'le', 'el'))
+                            'di', 'du', 'la', 'le', 'el', 'y'))
+
+
+def name_words(value):
+    tokens = str(value or '').split()
+    return [t for t in tokens if t.casefold().strip(',') not in NAME_PARTICLES] or tokens
+
+
+# Given-name fields sometimes contain a compound family name (e.g. Van
+# Zeller). Keep its particles attached to the following significant word.
+GIVEN_NAME_PARTICLES = NAME_PARTICLES | frozenset(('van', 'von', 'den', 'der',
+                                                  'dos', 'das', 'del', 'della', 'bin', 'al'))
+
+
+def given_name_words(value):
+    """Return meaningful given-name units without dangling particles."""
+    tokens = str(value or '').split()
+    if len(tokens) <= 1:
+        return tokens
+    units, pending = [], []
+    for token in tokens:
+        if token.casefold().strip(',') in GIVEN_NAME_PARTICLES:
+            pending.append(token)
+        else:
+            units.append(' '.join(pending + [token]))
+            pending.clear()
+    # Do not add a trailing particle to an otherwise usable label. If no
+    # significant word exists, preserve the original recorded text as a unit.
+    return units or [' '.join(tokens)]
+
+
+def shorten_name_unit(unit, max_length):
+    """Abbreviate significant words, never split off a compound's prefix."""
+    return ' '.join(word[:4] + '.' if len(word) > max_length and
+                    word.casefold() not in GIVEN_NAME_PARTICLES else word
+                    for word in unit.split())
+
+
+def surname_words(parts):
+    """Select label words from recorded surname components, not display order.
+
+    Keep significant prefixes available for wide labels. A structured
+    hyphen or nonbreaking connector joins the adjacent surname words;
+    other connectors are not themselves surname words. Legacy compound
+    surname fields still need word selection within their free text.
+    """
+    if len(parts) < 3:
+        return name_words(parts[1])
+    result = []
+    previous_connector = ''
+    for prefix, surname, connector in parts[2]:
+        core = name_words(surname)
+        if not core:
+            continue
+        prefixes = [t for t in str(prefix or '').split()
+                    if t.casefold() not in NAME_PARTICLES]
+        if result and previous_connector in ('-', '‐', '‑', '\u00a0'):
+            result[-1] += previous_connector + ' '.join(prefixes + core[:1])
+            result.extend(core[1:])
+        else:
+            result.extend(prefixes + core)
+        previous_connector = str(connector or '').strip(' ')
+    return result
+
+
+def display_name(name, max_length=7, parts=None):
+    """Extract the first given name and last surname for a narrow box."""
+    if parts is not None:
+        given = given_name_words(parts[0])
+        surname = surname_words(parts)
+        # Do not infer a surname from the given-name field (or vice versa).
+        words = [given[0] if given else '', surname[-1] if surname else '']
+    else:
+        # Compatibility for standalone payloads without Gramps name fields.
+        name = str(name or '').strip()
+        if ',' in name:
+            surname, given = name.split(',', 1)
+            a, b = given_name_words(given), name_words(surname)
+            words = [a[0] if a else '', b[-1] if b else '']
+        else:
+            a = name.split()
+            words = [a[0] if a else '', a[-1] if len(a) > 1 else '']
+    return tuple(shorten_name_unit(word, max_length) for word in words)
 
 
 def extended_name(name, max_length=7, parts=None, fits=None):
@@ -220,17 +285,15 @@ def extended_name(name, max_length=7, parts=None, fits=None):
     are absent, use the display name; a single component may supply both
     lines without implying that the second word is a recorded surname.
     """
-    def words(value):
-        tokens = str(value or '').split()
-        return [t for t in tokens if t.casefold().strip(',') not in NAME_PARTICLES] or tokens
-
-    given, surname = parts or ('', '')
-    if not given and not surname:
+    if parts is not None:
+        a, b = given_name_words(parts[0]), surname_words(parts)
+    else:
+        given, surname = '', ''
         if ',' in str(name or ''):
             surname, given = str(name).split(',', 1)
         else:
             given = name
-    a, b = words(given), words(surname)
+        a, b = given_name_words(given), name_words(surname)
     if not a or not b:
         tokens = a or b
         if not tokens:
@@ -243,7 +306,7 @@ def extended_name(name, max_length=7, parts=None, fits=None):
         primary = tokens[0 if primary_first else -1]
         optional = (tokens[1] if primary_first else tokens[-2]) if len(tokens) > 1 else ''
         def short(word):
-            return word[:4] + '.' if len(word) > max_length else word
+            return shorten_name_unit(word, max_length)
         def combine(main, extra):
             return ' '.join(t for t in ((main, extra) if primary_first else (extra, main)) if t)
         candidates = (combine(primary, optional), combine(primary, short(optional)),
@@ -943,7 +1006,8 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None):
                                         row.get('name_parts_' + side),
                                         fits=lambda text: p.text_fits(text, fs, w * .46))
         else:
-            first, last = display_name(row.get('nome_' + side), p.options['name_length'])
+            first, last = display_name(row.get('nome_' + side), p.options['name_length'],
+                                       row.get('name_parts_' + side))
         name_lines = [line for line in (first, last) if line]
         name_ideal = ([.060 * h] if len(name_lines) == 1 else
                       [.036 * h, .086 * h] if name_lines else [])
@@ -1028,7 +1092,7 @@ def root_title(row):
     def name(side):
         parts = row.get('name_parts_' + side)
         if parts:
-            full = ' '.join(str(part or '').strip() for part in parts).strip()
+            full = ' '.join(str(part or '').strip() for part in parts[:2]).strip()
             if full:
                 return full
         full = str(row.get('nome_' + side) or '?').strip()

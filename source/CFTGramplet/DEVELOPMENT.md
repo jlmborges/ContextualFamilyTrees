@@ -317,3 +317,9 @@ The adapter originally retained one in-memory snapshot for the active database. 
 
 - Removed the CFT Back button and its one-step history. Root navigation still selects the active person through Gramps; use native Gramps navigation to return to a previous person. The old CFT-specific restoration of the previous couple and sidebar zoom/pan is no longer provided.
 - Kept viewport restoration after record edits, the independent window and the remaining controls. Earlier development notes describe historical behavior.
+
+## Structured name labels (step 10)
+
+All displayed generations now use Gramps' given-name and surname components rather than splitting a formatted display name. The adapter carries the full surname string for the title and the individual surname, prefix and connector fields for labels. Narrow boxes retain the first given-name word and last surname word; wider boxes retain the existing fit-aware two-line policy. Hyphenated structured surnames are kept together before abbreviation, significant prefixes may appear in wider boxes, and connectors are not used as standalone label words. Legacy free-text surnames still require word selection. Full names in the title and person details, the configurable abbreviation threshold and box geometry are unchanged.
+
+Given-name labels also keep particles such as `van`, `von` and `de` together with the following significant word when they are recorded in the given-name field. A compound optional name is included only when the complete unit (or its abbreviation) fits. Otherwise it is omitted rather than leaving an isolated particle.
