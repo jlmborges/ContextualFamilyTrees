@@ -44,6 +44,7 @@ except (ImportError, ValueError):
 _plugin_dir = os.path.dirname(__file__)
 if _plugin_dir not in sys.path:
     sys.path.insert(0, _plugin_dir)
+from cft_help import load_help, help_blocks
 from cft_viewport import Viewport
 from cft_preferences import PREFERENCES, MIN_GENERATIONS, MAX_GENERATIONS
 from cft_preprocessing import compute, marriage_date_key
@@ -1284,14 +1285,21 @@ class CFTGramplet(Gramplet):
             dlg.destroy()
 
     def show_help(self, *_args):
-        """Display usage guidance and links to the published CFT resources."""
-        dlg = self._dialog("CFT — Help")
+        """Display the local Markdown help in the Gramps interface language."""
+        dlg = self._dialog("CFT — " + _("Help"))
         dlg.add_button(_("Close"), Gtk.ResponseType.CLOSE)
         dlg.set_default_size(680, 580)
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=16)
-        def paragraph(markup):
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=16)
+        try:
+            markdown = load_help(_plugin_dir, glocale.language)
+        except (OSError, UnicodeError) as error:
+            # Keep the dialog usable even if a documentation file is missing.
+            blocks = [GLib.markup_escape_text(str(error))]
+        else:
+            blocks = help_blocks(markdown)
+        for markup in blocks:
             label = Gtk.Label()
             label.set_markup(markup)
             label.set_xalign(0)
@@ -1299,47 +1307,6 @@ class CFTGramplet(Gramplet):
             label.set_selectable(True)
             label.set_max_width_chars(75)
             panel.pack_start(label, False, False, 0)
-        def link(title, url):
-            button = Gtk.LinkButton.new_with_label(url, title)
-            button.set_halign(Gtk.Align.START)
-            panel.pack_start(button, False, False, 0)
-        paragraph('<span size="large" weight="bold">Contextual Family Tree (CFT)</span>')
-        paragraph('<b>About the visualization</b>')
-        paragraph('The Contextual Family Tree (CFT) is a family tree visualization design introduced in a research paper published in the journal <i>Information Visualization</i> (Borges, 2019), which provides enhanced information about the family context of each ancestor.')
-        paragraph('Unlike conventional ancestor charts, the CFT supports the visual analysis of:\n'
-                  '• Individual longevity and lifespan comparison between spouses\n'
-                  '• Family size and birth order\n'
-                  '• Infant and childhood mortality\n'
-                  '• Marriage, divorce and multiple marriages\n'
-                  '• Individuals appearing more than once in the family tree (pedigree collapse)\n'
-                  '• Missing genealogical information')
-        paragraph('The visualization can also assist genealogists in identifying potential inconsistencies in their data.')
-        paragraph('<b>Getting started</b>\n'
-                  '• In People, Relationships or Charts, select a person in Gramps and choose a complete root couple from the drop-down list. Couples and marriage details are ordered by recorded marriage date; undated entries appear last, in Gramps record order.\n'
-                  '• Set Ancestor generations using the number control: generation 0 is the root couple, and 2 ancestor generations are shown by default (3 levels including the root). Up to 6 ancestor generations are available; up to 4 (5 including the root) are recommended for legibility. Lines become thinner at greater depths.\n'
-                  '• Open window opens a larger, live view of the same CFT. It follows the selected root, generation count and visual settings of the owning Gramplet. Each canvas has its own zoom and pan. Closing the window does not change the sidebar.')
-        paragraph('<b>Exploring the tree</b>\n'
-                  '• Scroll over the tree to zoom around the pointer, or use +/− to zoom. Drag with the left mouse button to pan when zoomed in. Fit to window restores the full view (100%). The canvas hover hint can be disabled using Show interaction hints in Settings.\n'
-                  '• Single-click an individual or a child symbol to see their details (after the double-click interval). Double-click to navigate directly to their CFT if a complete root couple exists. If not, the root stays unchanged. This works in both the sidebar and the independent window.\n'
-                  '• Edit person opens the native Gramps editor for the selected person without changing the CFT root. Saving refreshes the CFT, including any open detached view. If the root remains available, the sidebar zoom and pan are retained.\n'
-                  '• Set as CFT root selects the corresponding person and displays their CFT if they have a complete root couple. Use the native Gramps navigation history to return to a previous person.')
-        paragraph('<b>Settings and legend</b>\n'
-                  '• Settings is organized into Display, Geometry &amp; dates, Colors, and Annotation tabs. It controls individual label size (independently of the title), name abbreviation, line width, separate short and long arrow curvature, return clearance and arrowhead size (reference factor 1.0), ring opacity, missing date dot size (reference factor 1.0), colors, title, dates, ages and previous and subsequent marriage marks. Annotation accepts optional multiline text, including exports, with an independent font size factor (1.0 by default). Anchor X and Y locate the top-left of the text block as percentages from the left and top of the plot (defaults 1.5% and 75%). The left-aligned block grows downward, with a configurable width (10–50% of plot width, 30% by default). Long lines wrap automatically without reducing the chosen font size. The block is fitted to the plot boundaries and above the footer without changing its font size. If the note is too long to fit, an ellipsis marks omitted text. Choose the position and text length to avoid overlap with the tree. Leave it empty to hide it. Hover over any setting for an explanation. Long arrows span at least 18% of the normalized tree width horizontally, independently of zoom. Return clearance changes only reverse-side arrow arrivals. Restore defaults resets the visual settings; Restore default colors resets only the colors.\n'
-                  '• Years per generation box: Auto by default (at least 100 years). Select a numerical value to set a manual scale. Increasing the time span reduces lifespan box heights proportionally across the entire CFT, which can help prevent overlap in unusual couples. This does not change the assumed lifespan, estimated dates or children’s status symbols.\n'
-                  '• Maximum assumed lifespan (years): 95 by default. When no death event is recorded and the known or estimated age exceeds this threshold, the person is drawn as deceased with an estimated, dotted lifespan endpoint. It never changes genealogical records.\n'
-                  '• Children without a recorded death, partner or descendants are presumed alive up to the maximum assumed lifespan. Beyond that age, or if death is recorded without a date, the latest dated personal life event (e.g. confirmation, residence or occupation) determines the minimum known age. Without birth year or sufficient evidence, the missing-news triangle is used. A full bar represents a child presumed alive, last known alive or deceased in adulthood, regardless of age when last known alive. Reduced bars are reserved for recorded deaths in infancy (under 5 years) or as a minor (5–17 years). Partner, descendant and direct-ancestor symbols retain their priority. Posthumous events are excluded.\n'
-                  '• The generation count, visual settings and export preferences are shared across People, Relationships and Charts and saved between sessions. Root selection and zoom/pan are not shared between these views.\n'
-                  '• Use Legend to understand the graphical elements. Rings indicate a recorded marriage; crossed rings indicate a recorded divorce. A solid horizontal line indicates a known marriage date; a dashed horizontal line indicates a known divorce date. A tick on the outer edge of a person box above the wedding level indicates a previous marriage; a tick below indicates a subsequent marriage. Each tick represents one additional marriage. The same date ordering is used for these marks; for undated marriages, relative placement is a convention, not proof of chronology.')
-        paragraph('<b>Exporting the visualization</b>\n'
-                  '• Save As exports the complete current CFT, regardless of zoom and pan, as PNG, vector PDF or JPG. It is also available in the independent window.\n'
-                  '• Choose Paper for printing (physical dimensions and DPI), Screen for 16:9 presets or custom pixel dimensions, or Custom. Export font size is independent of the on-screen preview; title size and colors are shared with Settings. The title is the same automatic title as in the preview; use Show title in Settings to include or hide it; hiding the title gives the tree more vertical space. Show tree name and generation date independently includes a lower-right footer with the source family tree and the date the figure is generated (YYYY-MM-DD). The export uses the actual export date. The article citation is centered below the preview only and is not included in exported figures.')
-        paragraph('<b>Further reading and examples</b>')
-        paragraph('<b>Contextual Family Tree Visualization Design</b>\nA description of the visualization design and examples based on real and hypothetical genealogical data.')
-        link('University of Porto – CFT website', 'https://pages.up.pt/~up211706/cft/contextual-family-tree.html')
-        paragraph('<b>Charles II of Spain – Case Study</b>\nA practical example illustrating how a Contextual Family Tree can be used to explore and interpret complex family relationships.')
-        link('Revealing Information – Blog post', 'https://revealinginformation.blogspot.com/2023/11/charles-ii-of-spain-analysis-of-his.html')
-        paragraph('<b>Scientific reference</b>\nBorges, J. (2019). A contextual family tree visualization design. <i>Information Visualization</i>, 18(4), 439–454.')
-        link('Read the scientific paper (DOI)', PAPER_DOI_URL)
         scroll.add_with_viewport(panel)
         dlg.get_content_area().pack_start(scroll, True, True, 0)
         dlg.show_all()

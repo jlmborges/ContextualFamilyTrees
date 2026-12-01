@@ -59,7 +59,7 @@ Root and parent couple widths are 150% and 125% of the base width. The original 
 - All CFT instances in People, Relationships and Charts share the generation count, visual settings and export preferences. Changes are saved in the Gramps user configuration directory.
 - Each instance retains its own root-couple selection and one-step Back history; Gramps still controls the active person. Back restores the previous root and sidebar viewport, not the shared generation count.
 - Open window creates a live view of its owning Gramplet. Root, generation and visual changes update the drawing, click targets, title and export target; a missing scene disables interaction and export. Each detached canvas retains its own zoom and pan.
-- In-application Help covers these behaviors, zoom, pan, Fit to window, person details, navigation, settings, legend and export.
+- In-application Help covers these behaviors, zoom, pan, Fit to window, person details, navigation, settings, legend and export. The Help button reads `Help.md` or a localized `Help-<locale>.md` using the Gramps message language. Keep the localized files beside the Python modules. The lightweight text renderer supports headings, paragraphs, bullet lists, emphasis and web links; screenshots and repository navigation remain in the Markdown files. No extra Markdown library is required.
 
 ### Validation and manual checks
 

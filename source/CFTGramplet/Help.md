@@ -1,6 +1,6 @@
 # Contextual Family Tree (CFT)
 
-[README.md](README.md) ● [Help.md](Help.md) ● [DEVELOPMENT.md](DEVELOPMENT.md)
+[README.md](README.md) ● [Help.md](Help.md) ● [Português (Portugal)](Help-pt_PT.md) ● [DEVELOPMENT.md](DEVELOPMENT.md)
 
 ![CFT Gramplet](media/screenshot.png)
 
