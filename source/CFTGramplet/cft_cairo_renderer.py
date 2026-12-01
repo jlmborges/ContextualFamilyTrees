@@ -407,7 +407,7 @@ def _original_arrival_controls(points, curvature, arrival_side=None, target_size
         drop = max(.018, abs(c2[1] - b[1]), .22 * height * factor, .55 * offset)
         c2 = (b[0] + outward * offset, b[1] - drop)
         # Soften the overall turn by moving the first control point a
-        # little towards the destination, without changing its side.
+        # little toward the destination, without changing its side.
         c1 = (c1[0] + (b[0] - c1[0]) * .10, c1[1] + (b[1] - c1[1]) * .06)
 
         # A nearby source already has room to turn while descending (or
@@ -444,7 +444,7 @@ def _original_arrival_controls(points, curvature, arrival_side=None, target_size
 
 
 def rgb(hexstr):
-    """Convert a validated hexadecimal colour to Cairo RGB components."""
+    """Convert a validated hexadecimal color to Cairo RGB components."""
     return tuple(int(hexstr[i:i + 2], 16) / 255 for i in (1, 3, 5))
 
 
@@ -547,7 +547,7 @@ class Painter:
         self.stroke(lw=lw, dashed=dashed, min_width=min_width)
 
     def dots(self, x1, x2, y):
-        """Outline-coloured dots directly on the endpoint, without a white halo.
+        """Outline-colored dots directly on the endpoint, without a white halo.
 
         Keep at least three separate marks even on narrow boxes. Scale with
         the whole figure so PNG and preview retain the same visual encoding.
@@ -1150,7 +1150,7 @@ def cubic_x_bounds(a, c1, c2, b):
 def tree_horizontal_factor(rows, lay, drawn, edges, opts):
     """Fit visible boxes and actual connector curves inside symmetric margins.
 
-    Keep the root centred. The 2% safety inset also covers strokes and
+    Keep the root centered. The 2% safety inset also covers strokes and
     arrowheads at their maximum supported size. Never enlarge the tree.
     """
     left = right = .5
@@ -1494,7 +1494,7 @@ def paint_export(cr, width, height, payload, pango, options, settings):
 
 
 def _write_png_resolution(path, dpi):
-    """Store real print resolution in PNG pHYs (pixels per metre)."""
+    """Store real print resolution in PNG pHYs (pixels per meter)."""
     import struct, zlib
     with open(path, 'rb') as f:
         data = f.read()
@@ -1689,7 +1689,7 @@ def paint_legend(cr, width, height, pango=None, options=None):
             legend_child(p, .315 + j * .05, .542, .043, .038, state, color)
         # The original example shows the whole couple first and the individual
         # child statuses below it, in the same order as the child strip.
-        # The colour key applies to both spouses and children. Equal squares.
+        # The color key applies to both spouses and children. Equal squares.
         for xx, color, label in ((.12, male, _('Male')), (.38, female, _('Female')),
                                  (.64, opts['unknown_color'], _('Unknown sex'))):
             p.rect(xx, .485 - 9 / 760, 18 / 660, 18 / 760, color)
@@ -1698,7 +1698,7 @@ def paint_legend(cr, width, height, pango=None, options=None):
         for j, (state, color, label) in enumerate(states):
             y = .399 - j * .047
             height = .029
-            # Centre each example within its row, including its triangle.
+            # Center each example within its row, including its triangle.
             used = height * (.33 if state == 'n' else CHILD_BAR_FRACTIONS[state])
             base = y - height + used / 2
             if state in ('a', 'g', 'c'):

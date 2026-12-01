@@ -862,7 +862,7 @@ class CFTGramplet(Gramplet):
         screen_width = spin(178, MAX_SIDE, 1)
         screen_height = Gtk.Label()
         screen_height.set_xalign(0)
-        unit = combo([('mm', _('Millimetres (mm)')), ('px', _('Pixels (px)'))])
+        unit = combo([('mm', _('Millimeters (mm)')), ('px', _('Pixels (px)'))])
         width = spin(1, MAX_SIDE, 1, 1)
         height = spin(1, MAX_SIDE, 1, 1)
         dpi = spin(72, 1200, 1)
@@ -888,7 +888,7 @@ class CFTGramplet(Gramplet):
         preview.set_line_wrap(True)
         preview.set_max_width_chars(58)
         grid.attach(preview, 0, len(rows), 2, 1)
-        note = Gtk.Label(label=_('Export settings do not change the Gramplet preview. Colours are shared with Settings.'))
+        note = Gtk.Label(label=_('Export settings do not change the Gramplet preview. Colors are shared with Settings.'))
         note.set_xalign(0)
         note.set_line_wrap(True)
         note.set_max_width_chars(58)
@@ -1093,7 +1093,7 @@ class CFTGramplet(Gramplet):
 
         display_grid = page(_('Display'))
         geometry_grid = page(_('Geometry & dates'))
-        colour_grid = page(_('Colours'))
+        colour_grid = page(_('Colors'))
         annotation_grid = page(_('Annotation'))
         annotation_label = Gtk.Label(label=_('Plot annotation (optional)'))
         annotation_label.set_xalign(0)
@@ -1180,10 +1180,10 @@ class CFTGramplet(Gramplet):
             'show_ages': _('Show individual ages when the available dates permit their calculation.'),
             'multiple_marriages': _('Show one tick on the outer edge of the individual box for each previous or subsequent marriage.'),
             'show_interaction_hints': _('Show the click, zoom and pan hint when hovering over a CFT canvas.'),
-            'male_color': _('Choose the fill colour for male individuals and their child symbols.'),
-            'female_color': _('Choose the fill colour for female individuals and their child symbols.'),
-            'unknown_color': _('Choose the fill colour for individuals and children whose sex is unknown.'),
-            'background_color': _('Choose the background colour of the tree and legend, including exports.'),
+            'male_color': _('Choose the fill color for male individuals and their child symbols.'),
+            'female_color': _('Choose the fill color for female individuals and their child symbols.'),
+            'unknown_color': _('Choose the fill color for individuals and children whose sex is unknown.'),
+            'background_color': _('Choose the background color of the tree and legend, including exports.'),
         }
         for index, (key, label, low, high, step, digits) in enumerate((
             ('font_factor', _('Individual labels font size factor'), .5, 2., .1, 1),
@@ -1247,7 +1247,7 @@ class CFTGramplet(Gramplet):
             rgba = widget.get_rgba()
             return '#%02x%02x%02x' % tuple(round(v * 255) for v in (rgba.red, rgba.green, rgba.blue))
         colour_keys = ('male_color', 'female_color', 'unknown_color', 'background_color')
-        for row, (key, label) in enumerate(zip(colour_keys, (_('Male colour'), _('Female colour'), _('Unknown sex colour'), _('Background colour'))), colour_row + 1):
+        for row, (key, label) in enumerate(zip(colour_keys, (_('Male color'), _('Female color'), _('Unknown sex color'), _('Background color'))), colour_row + 1):
             text = Gtk.Label(label=label)
             text.set_xalign(0)
             button = Gtk.ColorButton()
@@ -1258,11 +1258,11 @@ class CFTGramplet(Gramplet):
             grid.attach(text, 0, row, 1, 1)
             grid.attach(button, 1, row, 1, 1)
             controls[key] = button
-        restore_colours = Gtk.Button(label=_('Restore default colours'))
-        restore_colours.set_tooltip_text(_('Reset only the four colours. Select OK to apply.'))
+        restore_colours = Gtk.Button(label=_('Restore default colors'))
+        restore_colours.set_tooltip_text(_('Reset only the four colors. Select OK to apply.'))
         restore_colours.connect('clicked', lambda *_: [set_colour(controls[key], DEFAULT_OPTIONS[key]) for key in colour_keys])
         grid.attach(restore_colours, 0, colour_row + 5, 2, 1)
-        colour_note = Gtk.Label(label=_('Choose light colours for contrast with dark labels and lines.'))
+        colour_note = Gtk.Label(label=_('Choose light colors for contrast with dark labels and lines.'))
         colour_note.set_xalign(0)
         colour_note.set_line_wrap(True)
         grid.attach(colour_note, 0, colour_row + 6, 2, 1)
@@ -1299,7 +1299,7 @@ class CFTGramplet(Gramplet):
             dlg.destroy()
 
     def show_legend(self, *_args):
-        """Open the standalone legend with the current colour preferences."""
+        """Open the standalone legend with the current color preferences."""
         dlg = self._dialog(_("CFT — Legend"))
         dlg.add_button(_("Close"), Gtk.ResponseType.CLOSE)
         dlg.set_default_size(660, 760)
@@ -1359,7 +1359,7 @@ class CFTGramplet(Gramplet):
                   '• Edit person opens the native Gramps editor for the selected person without changing the CFT root. Saving refreshes the CFT, including any open detached view. If the root remains available, the sidebar zoom and pan are retained.\n'
                   '• Set as CFT root selects the corresponding person and displays their CFT if they have a complete root couple. Back returns to the previous CFT (one step), restoring the sidebar zoom and position without undoing shared settings. The navigation history is independent in each Gramplet instance.')
         paragraph('<b>Settings and legend</b>\n'
-                  '• Settings is organized into Display, Geometry &amp; dates, Colours, and Annotation tabs. It controls individual label size (independently of the title), name abbreviation, line width, separate short and long arrow curvature, return clearance and arrowhead size (reference factor 1.0), ring opacity, missing date dot size (reference factor 1.0), colours, title, dates, ages and previous and subsequent marriage marks. Annotation accepts optional multiline text, including exports, with an independent font size factor (1.0 by default). Anchor X and Y locate the top-left of the text block as percentages from the left and top of the plot (defaults 1.5% and 75%). The left-aligned block grows downwards, with a configurable width (10–50% of plot width, 30% by default). Long lines wrap automatically without reducing the chosen font size. The block is fitted to the plot boundaries and above the footer without changing its font size. If the note is too long to fit, an ellipsis marks omitted text. Choose the position and text length to avoid overlap with the tree. Leave it empty to hide it. Hover over any setting for an explanation. Long arrows span at least 18% of the normalized tree width horizontally, independently of zoom. Return clearance changes only reverse-side arrow arrivals. Restore defaults resets the visual settings; Restore default colours resets only the colours.\n'
+                  '• Settings is organized into Display, Geometry &amp; dates, Colors, and Annotation tabs. It controls individual label size (independently of the title), name abbreviation, line width, separate short and long arrow curvature, return clearance and arrowhead size (reference factor 1.0), ring opacity, missing date dot size (reference factor 1.0), colors, title, dates, ages and previous and subsequent marriage marks. Annotation accepts optional multiline text, including exports, with an independent font size factor (1.0 by default). Anchor X and Y locate the top-left of the text block as percentages from the left and top of the plot (defaults 1.5% and 75%). The left-aligned block grows downward, with a configurable width (10–50% of plot width, 30% by default). Long lines wrap automatically without reducing the chosen font size. The block is fitted to the plot boundaries and above the footer without changing its font size. If the note is too long to fit, an ellipsis marks omitted text. Choose the position and text length to avoid overlap with the tree. Leave it empty to hide it. Hover over any setting for an explanation. Long arrows span at least 18% of the normalized tree width horizontally, independently of zoom. Return clearance changes only reverse-side arrow arrivals. Restore defaults resets the visual settings; Restore default colors resets only the colors.\n'
                   '• Years per generation box: Auto by default (at least 100 years). Select a numerical value to set a manual scale. Increasing the time span reduces lifespan box heights proportionally across the entire CFT, which can help prevent overlap in unusual couples. This does not change the assumed lifespan, estimated dates or children’s status symbols.\n'
                   '• Maximum assumed lifespan (years): 95 by default. When no death event is recorded and the known or estimated age exceeds this threshold, the person is drawn as deceased with an estimated, dotted lifespan endpoint. It never changes genealogical records.\n'
                   '• Children without a recorded death, partner or descendants are presumed alive up to the maximum assumed lifespan. Beyond that age, or if death is recorded without a date, the latest dated personal life event (e.g. confirmation, residence or occupation) determines the minimum known age. Without birth year or sufficient evidence, the missing-news triangle is used. A full bar represents a child presumed alive, last known alive or deceased in adulthood, regardless of age when last known alive. Reduced bars are reserved for recorded deaths in infancy (under 5 years) or as a minor (5–17 years). Partner, descendant and direct-ancestor symbols retain their priority. Posthumous events are excluded.\n'
@@ -1367,7 +1367,7 @@ class CFTGramplet(Gramplet):
                   '• Use Legend to understand the graphical elements. Rings indicate a recorded marriage; crossed rings indicate a recorded divorce. A solid horizontal line indicates a known marriage date; a dashed horizontal line indicates a known divorce date. A tick on the outer edge of a person box above the wedding level indicates a previous marriage; a tick below indicates a subsequent marriage. Each tick represents one additional marriage. The same date ordering is used for these marks; for undated marriages, relative placement is a convention, not proof of chronology.')
         paragraph('<b>Exporting the visualization</b>\n'
                   '• Save As exports the complete current CFT, regardless of zoom and pan, as PNG, vector PDF or JPG. It is also available in the independent window.\n'
-                  '• Choose Paper for printing (physical dimensions and DPI), Screen for 16:9 presets or custom pixel dimensions, or Custom. Export font size is independent of the on-screen preview; title size and colours are shared with Settings. The title is the same automatic title as in the preview; use Show title in Settings to include or hide it; hiding the title gives the tree more vertical space. Show tree name and generation date independently includes a lower-right footer with the source family tree and the date the figure is generated (YYYY-MM-DD). The export uses the actual export date. The article citation is centred below the preview only and is not included in exported figures.')
+                  '• Choose Paper for printing (physical dimensions and DPI), Screen for 16:9 presets or custom pixel dimensions, or Custom. Export font size is independent of the on-screen preview; title size and colors are shared with Settings. The title is the same automatic title as in the preview; use Show title in Settings to include or hide it; hiding the title gives the tree more vertical space. Show tree name and generation date independently includes a lower-right footer with the source family tree and the date the figure is generated (YYYY-MM-DD). The export uses the actual export date. The article citation is centered below the preview only and is not included in exported figures.')
         paragraph('<b>Further reading and examples</b>')
         paragraph('<b>Contextual Family Tree Visualization Design</b>\nA description of the visualization design and examples based on real and hypothetical genealogical data.')
         link('University of Porto – CFT website', 'https://pages.up.pt/~up211706/cft/contextual-family-tree.html')

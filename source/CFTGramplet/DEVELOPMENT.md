@@ -51,7 +51,7 @@ Actual GTK/Gramps integration, Pango and JPEG were not exercised in this mainten
 
 ## Experimental layout refinement (1.0.7)
 
-Root and parent couple widths are 150% and 125% of the base width. The original height, chronological scale, font scale and child glyph widths are retained. The wider boxes use two given-name and surname words where available, with the existing abbreviation threshold. Long connectors blend towards local Bézier handles to reduce horizontal overshoot while preserving arrival at the appropriate box edge. This is not an obstacle-avoidance router.
+Root and parent couple widths are 150% and 125% of the base width. The original height, chronological scale, font scale and child glyph widths are retained. The wider boxes use two given-name and surname words where available, with the existing abbreviation threshold. Long connectors blend toward local Bézier handles to reduce horizontal overshoot while preserving arrival at the appropriate box edge. This is not an obstacle-avoidance router.
 
 ## Shared preferences and live windows (1.0.8)
 
@@ -59,13 +59,13 @@ Root and parent couple widths are 150% and 125% of the base width. The original 
 - All CFT instances in People, Relationships and Charts share the generation count, visual settings and export preferences. Changes are saved in the Gramps user configuration directory.
 - Each instance retains its own root-couple selection and one-step Back history; Gramps still controls the active person. Back restores the previous root and sidebar viewport, not the shared generation count.
 - Open window creates a live view of its owning Gramplet. Root, generation and visual changes update the drawing, click targets, title and export target; a missing scene disables interaction and export. Each detached canvas retains its own zoom and pan.
-- In-application Help covers these behaviours, zoom, pan, Fit to window, person details, navigation, settings, legend and export.
+- In-application Help covers these behaviors, zoom, pan, Fit to window, person details, navigation, settings, legend and export.
 
 ### Validation and manual checks
 
 All eight Python files compile. Headless tests with simulated Gramps/GTK interfaces checked the initial defaults, propagation to existing and newly created instances, reload of saved preferences, independent navigation history, live window refresh, current-scene click and export callbacks, independent zoom, invalidation of empty scenes, and window/subscriber cleanup. Actual Gramps 6.0 and GTK integration have not been tested in this environment. No renderer, preprocessing or adapter changes were made.
 
-To update, close Gramps, replace the existing plugin folder with the supplied CFTGramplet directory, and restart Gramps. Check the Help dialog, change ancestor generations and colours in one view and switch to another, and verify settings persist after restarting. Open a detached window, change root (including via a person glyph), use Back, change generation count and verify the detached view and its export follow the active CFT. Also test an active person without a complete root couple.
+To update, close Gramps, replace the existing plugin folder with the supplied CFTGramplet directory, and restart Gramps. Check the Help dialog, change ancestor generations and colors in one view and switch to another, and verify settings persist after restarting. Open a detached window, change root (including via a person glyph), use Back, change generation count and verify the detached view and its export follow the active CFT. Also test an active person without a complete root couple.
 
 ## Name labels and legend (1.0.9)
 
@@ -77,7 +77,7 @@ All eight Python files compile. Headless tests cover label selection and width c
 
 ## Rendering refinements (1.0.10)
 
-- In generations 0 and 1, omit only recognised one- and two-letter name particles; retain longer particles such as `van` and `von` when they fit.
+- In generations 0 and 1, omit only recognized one- and two-letter name particles; retain longer particles such as `van` and `von` when they fit.
 - Blend stronger local Bézier handles into long and nearly horizontal connectors, including links to the root. Ordinary short links retain their previous geometry. The user curvature setting still controls the bend.
 - Reduce missing-date marker radius in the tree by 30% relative to 1.0.9, preserving the existing spacing and saved preferences. The explanatory legend retains its marker size.
 
@@ -110,7 +110,7 @@ The footer is enabled by default and independently configurable. It uses the Gra
 
 ## Interaction refinements (1.0.20)
 
-Person-detail labels are non-selectable to avoid initial text-selection highlighting. The navigation button is labelled Set as CFT root; its behaviour is unchanged. The shared, persistent `show_interaction_hints` boolean defaults to true and controls only the canvas hover hint, in all sidebar and detached views.
+Person-detail labels are non-selectable to avoid initial text-selection highlighting. The navigation button is labeled Set as CFT root; its behavior is unchanged. The shared, persistent `show_interaction_hints` boolean defaults to true and controls only the canvas hover hint, in all sidebar and detached views.
 
 ## Citation spacing (1.0.21)
 
@@ -118,7 +118,7 @@ The shared clickable citation label uses 16 px end, 8 px start and 6 px bottom m
 
 ## Horizontal fitting (1.0.22)
 
-The renderer computes canonical connector paths before painting and fits their exact cubic Bézier horizontal extrema and visible box widths within a symmetric 2% safety inset. The existing vertical title fit and the horizontal fit share a uniform scale; connector geometry, root centring and hit regions are preserved. The same fitting applies to interactive views and exports.
+The renderer computes canonical connector paths before painting and fits their exact cubic Bézier horizontal extrema and visible box widths within a symmetric 2% safety inset. The existing vertical title fit and the horizontal fit share a uniform scale; connector geometry, root centering and hit regions are preserved. The same fitting applies to interactive views and exports.
 
 ## Presumed living children (1.0.23)
 
@@ -135,12 +135,12 @@ Replaces the separate `missing_news_age` preference from 1.0.23–1.0.25. Old sa
 
 ## Double-click navigation (1.0.27)
 
-The viewport defers single-click details for the GTK double-click interval plus 30 ms. A native double-button press must target the same person as the first click; navigation takes place on release only if no drag occurred. The shared `navigate_person` method enforces complete-couple eligibility and one-step Back. Pending clicks are cancelled on scene invalidation, zoom, resize, unmap, destroy and drag. Both sidebar and detached windows use the same interaction controller. No changes to the renderer or genealogical computation.
+The viewport defers single-click details for the GTK double-click interval plus 30 ms. A native double-button press must target the same person as the first click; navigation takes place on release only if no drag occurred. The shared `navigate_person` method enforces complete-couple eligibility and one-step Back. Pending clicks are canceled on scene invalidation, zoom, resize, unmap, destroy and drag. Both sidebar and detached windows use the same interaction controller. No changes to the renderer or genealogical computation.
 
 
 ## Couple time scale and grouped settings (1.0.28)
 
-`auto_couple_span` defaults to true, preserving the existing automatic scale. `couple_time_span` (100–250 years, default 100) is used only in manual mode. The renderer applies a single scale across the tree in preview, detached view and export. These preferences trigger a redraw, not preprocessing. They are independent of the assumed lifespan (`max_age`) and child age scale. The settings dialog has Display, Geometry & dates, and Colours tabs. Restore defaults re-enables automatic mode.
+`auto_couple_span` defaults to true, preserving the existing automatic scale. `couple_time_span` (100–250 years, default 100) is used only in manual mode. The renderer applies a single scale across the tree in preview, detached view and export. These preferences trigger a redraw, not preprocessing. They are independent of the assumed lifespan (`max_age`) and child age scale. The settings dialog has Display, Geometry & dates, and Colors tabs. Restore defaults re-enables automatic mode.
 
 ## Export dialog simplification (1.0.29)
 
@@ -149,7 +149,7 @@ Removed the raster memory estimate and large-image confirmation. Valid exports p
 
 ## Categorical child glyphs and legend (1.0.30)
 
-The former `l` status is merged into `s`. Presumed or last-known life uses a full bar, even in infancy; the age is used only to decide whether sufficient evidence exists, not to scale the glyph. `child_ages` is no longer emitted. Only recorded deaths under 5 (`i`) or at ages 5–17 (`m`) use reduced bars. Adult deaths, missing-news triangles and the precedence of ancestor, descendant and partner symbols are unchanged. Both the tree and legend share categorical bar fractions. The legend adds three colour swatches before Children, uses seven status examples in categorical order, and increases vertical spacing.
+The former `l` status is merged into `s`. Presumed or last-known life uses a full bar, even in infancy; the age is used only to decide whether sufficient evidence exists, not to scale the glyph. `child_ages` is no longer emitted. Only recorded deaths under 5 (`i`) or at ages 5–17 (`m`) use reduced bars. Adult deaths, missing-news triangles and the precedence of ancestor, descendant and partner symbols are unchanged. Both the tree and legend share categorical bar fractions. The legend adds three color swatches before Children, uses seven status examples in categorical order, and increases vertical spacing.
 
 
 ## Settings refinements (1.0.31)
@@ -159,7 +159,7 @@ Clarified the individual label font factor and previous/subsequent marriage opti
 
 ## Reference arrowheads and settings tooltips (1.0.32)
 
-Arrowhead factor 1.0 now corresponds to the previous 1.5. The supported range is 0.3–2.0, maintaining the previous maximum physical size. Visual schema 3 maps legacy 1.0 to the new reference (the old default cannot be distinguished from an explicit selection); other valid factors are divided by 1.5. The schema 2 dot migration remains independent. The legend keeps its original arrowhead size. Every visual setting, including colour labels and buttons, has an explanatory tooltip. No genealogy or layout changes.
+Arrowhead factor 1.0 now corresponds to the previous 1.5. The supported range is 0.3–2.0, maintaining the previous maximum physical size. Visual schema 3 maps legacy 1.0 to the new reference (the old default cannot be distinguished from an explicit selection); other valid factors are divided by 1.5. The schema 2 dot migration remains independent. The legend keeps its original arrowhead size. Every visual setting, including color labels and buttons, has an explanatory tooltip. No genealogy or layout changes.
 
 
 ## Simplified vertical time scale selector (1.0.33)
@@ -180,7 +180,7 @@ One normalized date key orders marriage details, root couples and additional mar
 ## Visual refinement (1.0.36)
 
 Child rectangles use the existing rounded-rectangle primitive (radius 10% of the shorter side). Child triangles use gently softened vertices (8% of their shortest edge). The shared stroke and connector arrowheads use
-#555555; text and missing-date dots retain their original colours. Adult
+#555555; text and missing-date dots retain their original colors. Adult
 boxes retain their existing rounded corners. The legend uses the same child glyphs as the tree. Layout, hit regions, line widths and all user preferences are unchanged.
 
 
@@ -221,14 +221,14 @@ boxes retain their existing rounded corners. The legend uses the same child glyp
 ## Offspring and missing-value refinement (1.0.42)
 
 - Reduced offspring strip height from 7.5% to 6% of the reference couple height, across all generations. Child height fractions, triangle sizes and adult chronological geometry are unchanged. Child hit regions and connector origins follow the shortened strip.
-- Removed the white halo from missing-value dots in the tree and legend; dot colour, size and spacing remain unchanged.
+- Removed the white halo from missing-value dots in the tree and legend; dot color, size and spacing remain unchanged.
 
 
 ## Plot annotation and footer (1.0.43)
 
 - Added persistent multiline annotation and corner selection, independent of the source-tree footer.
 - The note is drawn by the shared renderer in the lower corner, fitting its text to available space without changing tree geometry.
-- Centred the existing clickable GTK paper citation; exported figures include a centred credit.
+- Centered the existing clickable GTK paper citation; exported figures include a centered credit.
 
 
 ## Annotation font size (1.0.44)
@@ -245,7 +245,7 @@ The annotation tab exposes a persistent, independently adjustable font size fact
 
 ## Annotation anchor (1.0.46)
 
-- Replaced corner selection with independent top-left anchor coordinates (0–100% from the left and top, defaults 1.5% and 75%). Text grows downwards at the chosen width and font size. No automatic repositioning or resizing. Old right-corner preferences migrate to the equivalent horizontal anchor. Tree and footer geometry are unchanged.
+- Replaced corner selection with independent top-left anchor coordinates (0–100% from the left and top, defaults 1.5% and 75%). Text grows downward at the chosen width and font size. No automatic repositioning or resizing. Old right-corner preferences migrate to the equivalent horizontal anchor. Tree and footer geometry are unchanged.
 
 
 ## Near-vertical arrows (1.0.48)
@@ -299,7 +299,7 @@ The adapter retains one in-memory snapshot for the active database, shared acros
 
 - Reworked the shallow long-link bend in `bezier_controls()`.
 - Replaced small hard caps with span-aware soft limits so the *Long arrow curvature* slider keeps having visible effect at higher settings.
-- The change specifically targets long shallow links in the outer generations, while preserving the previous behaviour of ordinary short connectors.
+- The change specifically targets long shallow links in the outer generations, while preserving the previous behavior of ordinary short connectors.
 
 ## Screen-only article citation (1.0.58)
 
