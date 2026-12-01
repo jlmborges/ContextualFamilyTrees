@@ -327,3 +327,7 @@ Given-name labels also keep particles such as `van`, `von` and `de` together wit
 ### Native paper sizes
 
 The export dialog uses the Gramps report paper catalog (`gramps.gen.plug.report._paper.paper_sizes`), converting centimeters to millimeters and using localized paper names when available. The custom-size sentinel is excluded. Only native paper sizes are listed in Gramps; a minimal fallback is used for standalone renderer tests. Saved A6/A7 profiles are migrated to custom physical dimensions if those sizes are absent from the native catalog. Orientation, DPI checks, screen (16:9) and custom export modes are unchanged.
+
+### Native PNG resolution metadata
+
+PNG export uses the native GDK conversion of the Cairo image surface to a pixbuf, then GdkPixbuf PNG encoding with `x-dpi` and `y-dpi`. The manual PNG chunk writer is removed. Raster dimensions, rendering, resolution validation and atomic file replacement remain unchanged. JPEG still uses the PNG export as an intermediate; vector PDF is unaffected.

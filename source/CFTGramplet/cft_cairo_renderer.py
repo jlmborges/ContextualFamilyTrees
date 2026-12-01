@@ -1588,34 +1588,10 @@ def paint_export(cr, width, height, payload, pango, options, settings):
         cr.restore()
 
 
-def _write_png_resolution(path, dpi):
-    """Store real print resolution in PNG pHYs (pixels per meter)."""
-    import struct, zlib
-    with open(path, 'rb') as f:
-        data = f.read()
-    if data[:8] != b'\x89PNG\r\n\x1a\n':
-        raise ValueError('Invalid PNG signature')
-    ppm = round(dpi / 0.0254)
-    body = b'pHYs' + struct.pack('>IIB', ppm, ppm, 1)
-    chunk = struct.pack('>I', 9) + body + struct.pack('>I', zlib.crc32(body) & 0xffffffff)
-    out = bytearray(data[:8])
-    pos = 8
-    while pos < len(data):
-        size = struct.unpack_from('>I', data, pos)[0]
-        kind = data[pos + 4:pos + 8]
-        end = pos + 12 + size
-        if kind != b'pHYs':
-            out.extend(data[pos:end])
-        if kind == b'IHDR':
-            out.extend(chunk)
-        pos = end
-    with open(path, 'wb') as f:
-        f.write(out)
-
-
 def export_png(filename, payload, pango=None, options=None, export=None):
     """Export the same native painter at a chosen size and print resolution."""
     import cairo
+    from gi.repository import Gdk
     import os
     import tempfile
     width, height, dpi = export_dimensions(DEFAULT_EXPORT if export is None else export)
@@ -1630,8 +1606,12 @@ def export_png(filename, payload, pango=None, options=None, export=None):
         surface.flush()
         fd, tmp = tempfile.mkstemp(prefix='.cft-', suffix='.png', dir=os.path.dirname(filename))
         os.close(fd)
-        surface.write_to_png(tmp)
-        _write_png_resolution(tmp, dpi)
+        pixbuf = Gdk.pixbuf_get_from_surface(surface, 0, 0, width, height)
+        if pixbuf is None:
+            raise MemoryError("Could not allocate PNG pixel buffer.")
+        density = str(dpi)
+        if not pixbuf.savev(tmp, 'png', ['x-dpi', 'y-dpi'], [density, density]):
+            raise RuntimeError("PNG encoding failed.")
         os.replace(tmp, filename)
         tmp = None
     finally:
