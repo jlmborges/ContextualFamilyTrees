@@ -1106,7 +1106,14 @@ def root_title(row):
 def figure_footer(payload, generated_on=None):
     """Identify the source tree and the date this figure is rendered."""
     tree = ' '.join(str(payload.get('tree_name') or '').split())
-    stamp = (generated_on or date.today()).isoformat()
+    day = generated_on or date.today()
+    try:
+        from gramps.gen.datehandler import displayer
+        from gramps.gen.lib.date import Date
+    except ImportError:  # standalone renderer outside Gramps
+        stamp = day.isoformat()
+    else:
+        stamp = displayer.display(Date(day.year, day.month, day.day))
     generated = _('Generated on {date}').format(date=stamp)
     return f'{tree}  |  {generated}' if tree else generated
 

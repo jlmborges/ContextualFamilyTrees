@@ -331,3 +331,7 @@ The export dialog uses the Gramps report paper catalog (`gramps.gen.plug.report.
 ### Native PNG resolution metadata
 
 PNG export uses the native GDK conversion of the Cairo image surface to a pixbuf, then GdkPixbuf PNG encoding with `x-dpi` and `y-dpi`. The manual PNG chunk writer is removed. Raster dimensions, rendering, resolution validation and atomic file replacement remain unchanged. JPEG still uses the PNG export as an intermediate; vector PDF is unaffected.
+
+### Native generation date display
+
+The figure footer formats the generation date using the Gramps date displayer and its configured date format, both in the canvas and in exports. Standalone rendering without Gramps retains ISO formatting. Genealogical year labels and estimation are unchanged.
