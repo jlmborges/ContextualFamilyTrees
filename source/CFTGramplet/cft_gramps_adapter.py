@@ -22,7 +22,7 @@ by preprocessing, retaining Gramps handles for interactive record lookup.
 """
 from dataclasses import replace
 
-from gramps.gen.lib import Date, EventType, EventRoleType, Person, FamilyRelType
+from gramps.gen.lib import Date, EventType, EventRoleType, Person, FamilyRelType, ChildRefType
 from gramps.gen.utils.db import get_birth_or_fallback, get_death_or_fallback
 from gramps.gen.display.name import displayer
 from cft_preprocessing import CFTDate, marriage_date_key
@@ -178,6 +178,7 @@ def snapshot(db):
     people = {}
     handles = {}
     family_data = {}
+    biological_families = {}
     warnings = []
     persons = list(db.iter_people())
     for person in persons:
@@ -206,17 +207,39 @@ def snapshot(db):
                     split_status = 'A' if kind == EventType.ANNULMENT else 'D'
         status = split_status or ('M' if has_marriage or is_married else 'O')
         family_data[family.handle] = {'id': family.get_gramps_id(), 'father': hid, 'mother': mid, 'date': marriage, 'split': split, 'status': status}
+        # Gramps records the relationship to each parent independently.
+        # Never infer a birth relationship from family membership alone.
+        for ref in family.get_child_ref_list():
+            child_id = handles.get(ref.ref)
+            if not child_id:
+                continue
+            father = hid if ref.get_father_relation() == ChildRefType.BIRTH else ''
+            mother = mid if ref.get_mother_relation() == ChildRefType.BIRTH else ''
+            if father or mother:
+                biological_families.setdefault(child_id, []).append(
+                    (family.handle, father, mother))
     for person in persons:
         pid = handles[person.handle]
         birth, birth_date, birth_fallback = vital_event(db, person)
         death, death_date, death_fallback = vital_event(db, person, death=True)
-        parents = family_data.get(person.get_main_parents_family_handle(), {})
-        if len(person.get_parent_family_handle_list()) > 1:
-            warnings.append(f'{pid}: main parental family used')
+        biological = biological_families.get(pid, ())
+        # The couple layout requires both biological parents in one record.
+        # Keep all biological links for child membership and descendant status,
+        # but choose one complete parental couple for the binary ancestry.
+        complete = {fh: (father, mother) for fh, father, mother in biological
+                    if father and mother and father != mother}
+        order = [person.get_main_parents_family_handle(),
+                 *person.get_parent_family_handle_list(), *complete]
+        parents = next((complete[fh] for fh in order if fh in complete), ('', ''))
+        if len(set(complete.values())) > 1:
+            warnings.append(f'{pid}: multiple biological parental couples; one selected')
+        biological_pairs = tuple(dict.fromkeys((father, mother)
+                                 for _, father, mother in biological))
         p = {'id': pid, 'handle': person.handle, 'name': displayer.display(person), 'sex': {Person.MALE: 'M', Person.FEMALE: 'F'}.get(person.get_gender(), 'U'),
            'birth': birth_date, 'death': death_date, 'life_events': life_event_dates(db, person), 'alive': 'N' if death is not None else 'Y',
            'birth_fallback': birth.handle if birth_fallback else None, 'death_fallback': death.handle if death_fallback else None,
-           'father': parents.get('father', ''), 'mother': parents.get('mother', ''), 'marriages': []}
+           'father': parents[0], 'mother': parents[1],
+           'biological_parent_pairs': biological_pairs, 'marriages': []}
         # Read name components separately from the user's display format.
         primary = person.get_primary_name()
         p['name_parts'] = (primary.get_first_name(), primary.get_surname())

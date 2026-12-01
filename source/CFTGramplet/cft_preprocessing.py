@@ -236,12 +236,17 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
     if not 1 <= generations <= 20:
         raise ValueError('generations must be between 1 and 20.')
     reference_year = reference_year or date.today().year
-    # Indexes give the same membership and insertion order as the original scans.
+    # A couple's children must be biological children of both partners.
+    # Membership includes non-main families and deduplicates repeated unions.
+    # A biological child of just one known parent still establishes that
+    # individual's descendant status, but is not shown as a couple's child.
     children_by_parents = {}
     descendant_ids = set()
     for p in people.values():
-        children_by_parents.setdefault((p['father'], p['mother']), []).append(p)
-        descendant_ids.update(x for x in (p['father'], p['mother']) if x)
+        for father, mother in set(p['biological_parent_pairs']):
+            descendant_ids.update(x for x in (father, mother) if x)
+            if father and mother and father != mother:
+                children_by_parents.setdefault((father, mother), []).append(p)
     # The final internal generation supplies connector anchors, not extra visible couples.
     queue = deque([(1, 1, root_h, root_m, '')])
     output = []
