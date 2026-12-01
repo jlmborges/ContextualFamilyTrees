@@ -627,7 +627,7 @@ msgid "Ring opacity"
 msgstr ""
 
 #: CFTGramplet.py:1181
-msgid "Missing value dot size factor"
+msgid "Missing date dot size factor"
 msgstr ""
 
 #: CFTGramplet.py:1182
@@ -832,7 +832,7 @@ msgid "Divorce recorded"
 msgstr ""
 
 #: cft_cairo_renderer.py:1663
-msgid "Missing value"
+msgid "Missing dates"
 msgstr ""
 
 #: cft_cairo_renderer.py:1667

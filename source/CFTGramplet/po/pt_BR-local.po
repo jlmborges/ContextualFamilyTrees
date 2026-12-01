@@ -712,8 +712,8 @@ msgid "Ring opacity"
 msgstr "Opacidade dos anéis"
 
 #: CFTGramplet.py:1181
-msgid "Missing value dot size factor"
-msgstr "Fator de tamanho dos pontos de valor ausente"
+msgid "Missing date dot size factor"
+msgstr "Fator de tamanho dos pontos de datas ausentes"
 
 #: CFTGramplet.py:1182
 msgid "Maximum assumed lifespan (years)"
@@ -917,8 +917,8 @@ msgid "Divorce recorded"
 msgstr "Divórcio registrado"
 
 #: cft_cairo_renderer.py:1663
-msgid "Missing value"
-msgstr "Valor ausente"
+msgid "Missing dates"
+msgstr "Datas ausentes"
 
 #: cft_cairo_renderer.py:1667
 msgid "Previous marriage"

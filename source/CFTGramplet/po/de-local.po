@@ -703,8 +703,8 @@ msgid "Ring opacity"
 msgstr "Deckkraft der Ringe"
 
 #: CFTGramplet.py:1181
-msgid "Missing value dot size factor"
-msgstr "Größenfaktor der Punkte für fehlende Werte"
+msgid "Missing date dot size factor"
+msgstr "Größenfaktor der Punkte für fehlende Datumsangaben"
 
 #: CFTGramplet.py:1182
 msgid "Maximum assumed lifespan (years)"
@@ -911,8 +911,8 @@ msgid "Divorce recorded"
 msgstr "Scheidung erfasst"
 
 #: cft_cairo_renderer.py:1663
-msgid "Missing value"
-msgstr "Fehlender Wert"
+msgid "Missing dates"
+msgstr "Fehlende Datumsangaben"
 
 #: cft_cairo_renderer.py:1667
 msgid "Previous marriage"

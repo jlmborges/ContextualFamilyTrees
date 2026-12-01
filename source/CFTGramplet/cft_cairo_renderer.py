@@ -1677,7 +1677,7 @@ def paint_legend(cr, width, height, pango=None, options=None):
         p.line([(.255, divorce), (left, divorce)], lw=.65, dashed=True)
         p.text(.135, .605, _('Divorce recorded'), 12, max_width=.24)
         p.line([(.255, .605), (.31, .61), (.46, .61), (mid - .013, divorce - .011)], lw=.65)
-        p.text(.15, .548, _('Missing value'), 13)
+        p.text(.15, .548, _('Missing dates'), 13)
         p.line([(.225, .548), (.32, .58)], lw=.65)
         # One tick per other marriage: above/below the current wedding.
         # Explain the marks even when they are disabled in the tree settings.

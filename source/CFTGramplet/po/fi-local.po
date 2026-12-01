@@ -699,8 +699,8 @@ msgid "Ring opacity"
 msgstr "Renkaiden peittävyys"
 
 #: CFTGramplet.py:1181
-msgid "Missing value dot size factor"
-msgstr "Puuttuvan arvon pisteen kokokerroin"
+msgid "Missing date dot size factor"
+msgstr "Puuttuvien päivämäärien pisteiden kokokerroin"
 
 #: CFTGramplet.py:1182
 msgid "Maximum assumed lifespan (years)"
@@ -906,8 +906,8 @@ msgid "Divorce recorded"
 msgstr "Avioero kirjattu"
 
 #: cft_cairo_renderer.py:1663
-msgid "Missing value"
-msgstr "Puuttuva arvo"
+msgid "Missing dates"
+msgstr "Puuttuvat päivämäärät"
 
 #: cft_cairo_renderer.py:1667
 msgid "Previous marriage"
