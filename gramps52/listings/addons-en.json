@@ -1,0 +1,13 @@
+[
+  {
+    "n": "Contextual Family Trees",
+    "i": "CFTGramplet",
+    "t": 10,
+    "d": "Contextual Family Trees - active person, spouses and their parental families",
+    "v": "0.9.0",
+    "g": "5.2",
+    "s": 2,
+    "z": "CFTGramplet.addon.tgz",
+    "h": "https://pages.up.pt/~up211706/cft/contextual-family-tree.html"
+  }
+]

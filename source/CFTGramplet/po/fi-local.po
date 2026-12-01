@@ -1,0 +1,955 @@
+# Translation for the 0.9.0 Contextual Family Trees gramplet addon for Gramps.
+# Copyright (C) 2026 José Luís Cabral de Moura Borges
+# This file is distributed under the same license as the Contextual Family Trees package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+# Machine translation by Claude AI (Anthropic), 2026 - needs review by a native speaker.
+msgid ""
+msgstr ""
+"Project-Id-Version: Contextual Family Trees 0.9.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-30 19:07-0600\n"
+"PO-Revision-Date: 2026-12-01 01:16+0000\n"
+"Last-Translator: Claude AI (machine translation) <noreply@anthropic.com>\n"
+"Language-Team: Finnish <https://hosted.weblate.org/projects/gramps-project/addons/fi/>\n"
+"Language: fi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#: CFTGramplet.gpr.py:31 CFTGramplet.gpr.py:42
+msgid "Contextual Family Trees"
+msgstr "Kontekstuaaliset sukupuut"
+
+#: CFTGramplet.gpr.py:33
+msgid ""
+"Contextual Family Trees - active person, spouses and their parental families"
+msgstr ""
+"Kontekstuaaliset sukupuut - aktiivinen henkilö, puolisot ja heidän "
+"lapsuudenperheensä"
+
+#: CFTGramplet.py:67
+msgid "Fit to window"
+msgstr "Sovita ikkunaan"
+
+#: CFTGramplet.py:68
+msgid "Zoom out"
+msgstr "Loitonna"
+
+#: CFTGramplet.py:69
+msgid "Zoom in"
+msgstr "Lähennä"
+
+#: CFTGramplet.py:71
+#, no-python-format
+msgid "Show the entire CFT (100%)"
+msgstr "Näytä koko CFT (100%)"
+
+#: CFTGramplet.py:94
+msgid ""
+"Click for details; double-click to change root; scroll to zoom; drag to pan."
+msgstr ""
+"Napsauta nähdäksesi tiedot; kaksoisnapsauta vaihtaaksesi juuren; vieritä "
+"zoomataksesi; vedä siirtääksesi."
+
+#: CFTGramplet.py:276
+msgid "Standard"
+msgstr "Vakio"
+
+#: CFTGramplet.py:276
+msgid "High"
+msgstr "Korkea"
+
+#: CFTGramplet.py:277
+msgid "Very high"
+msgstr "Erittäin korkea"
+
+#: CFTGramplet.py:277
+msgid "Ultra high"
+msgstr "Ultrakorkea"
+
+#: CFTGramplet.py:300 CFTGramplet.py:1496
+msgid "Select a person with a complete root couple."
+msgstr "Valitse henkilö, jolla on täydellinen juuripari."
+
+#: CFTGramplet.py:303
+msgid "Open window"
+msgstr "Avaa ikkuna"
+
+#: CFTGramplet.py:306 CFTGramplet.py:581
+msgid "Save As…"
+msgstr "Tallenna nimellä…"
+
+#: CFTGramplet.py:313 CFTGramplet.py:1373
+msgid "Ancestor generations"
+msgstr "Esivanhempien sukupolvet"
+
+#: CFTGramplet.py:316
+msgid "Back"
+msgstr "Takaisin"
+
+#: CFTGramplet.py:317
+msgid "Return to the previous CFT, including the sidebar zoom and position"
+msgstr "Palaa edelliseen CFT:hen sivupalkin zoomaus ja sijainti mukaan lukien"
+
+#: CFTGramplet.py:322
+msgid "Settings"
+msgstr "Asetukset"
+
+#: CFTGramplet.py:324
+msgid "Legend"
+msgstr "Selite"
+
+#: CFTGramplet.py:329
+msgid "Help"
+msgstr "Ohje"
+
+#: CFTGramplet.py:332
+msgid "Select a person with a partner."
+msgstr "Valitse henkilö, jolla on kumppani."
+
+#: CFTGramplet.py:360 CFTGramplet.py:1499
+msgid "No family tree open."
+msgstr "Sukupuuta ei ole avattu."
+
+#: CFTGramplet.py:369
+#, python-brace-format
+msgid "CFT design: {link} — {journal}"
+msgstr "CFT-suunnittelu: {link} — {journal}"
+
+#: CFTGramplet.py:380
+msgid "A contextual family tree visualization design (DOI)"
+msgstr "Kontekstuaalisten sukupuiden visualisointimalli (DOI)"
+
+#: CFTGramplet.py:490 CFTGramplet.py:524
+#, python-brace-format
+msgid "CFT drawing failed: {error}"
+msgstr "CFT:n piirtäminen epäonnistui: {error}"
+
+#: CFTGramplet.py:509
+#, python-brace-format
+msgid "Preparing {cft_id}…"
+msgstr "Valmistellaan {cft_id}…"
+
+#: CFTGramplet.py:551
+#, python-brace-format
+msgid "Contextual Family Tree — {cft_id}"
+msgstr "Kontekstuaalinen sukupuu — {cft_id}"
+
+#: CFTGramplet.py:551 CFTGramplet.py:563
+msgid "Contextual Family Tree"
+msgstr "Kontekstuaalinen sukupuu"
+
+#: CFTGramplet.py:613
+#, python-brace-format
+msgid "Unable to read person details: {error}"
+msgstr "Henkilön tietoja ei voitu lukea: {error}"
+
+#: CFTGramplet.py:645
+msgid "Birth"
+msgstr "Syntymä"
+
+#: CFTGramplet.py:647
+msgid "Marriage"
+msgstr "Avioliitto"
+
+#: CFTGramplet.py:650
+msgid "Death"
+msgstr "Kuolema"
+
+#: CFTGramplet.py:652
+msgid "No life events recorded."
+msgstr "Elämäntapahtumia ei ole kirjattu."
+
+#: CFTGramplet.py:663
+msgid "Edit person"
+msgstr "Muokkaa henkilöä"
+
+#: CFTGramplet.py:664
+msgid "Open the Gramps person editor without changing the CFT root"
+msgstr "Avaa Grampsin henkilömuokkain vaihtamatta CFT:n juurta"
+
+#: CFTGramplet.py:673
+msgid "Set as CFT root"
+msgstr "Aseta CFT:n juureksi"
+
+#: CFTGramplet.py:674
+msgid "Show the CFT for this person and select them in Gramps"
+msgstr "Näytä tämän henkilön CFT ja valitse hänet Grampsissa"
+
+#: CFTGramplet.py:702
+#, python-brace-format
+msgid "Unable to edit person: {error}"
+msgstr "Henkilöä ei voitu muokata: {error}"
+
+#: CFTGramplet.py:773
+#, python-brace-format
+msgid "Save CFT as {file_type}"
+msgstr "Tallenna CFT muodossa {file_type}"
+
+#: CFTGramplet.py:775 CFTGramplet.py:821 CFTGramplet.py:1058
+msgid "Cancel"
+msgstr "Peru"
+
+#: CFTGramplet.py:776
+msgid "Save"
+msgstr "Tallenna"
+
+#: CFTGramplet.py:782
+#, python-brace-format
+msgid "{file_type} files ({patterns})"
+msgstr "{file_type}-tiedostot ({patterns})"
+
+#: CFTGramplet.py:798
+#, python-brace-format
+msgid "Use a filename ending in {extensions}"
+msgstr "Käytä tiedostonimeä, jonka pääte on {extensions}"
+
+#: CFTGramplet.py:803
+#, python-brace-format
+msgid "{file_type} export failed: {error}"
+msgstr "{file_type}-vienti epäonnistui: {error}"
+
+#: CFTGramplet.py:819
+msgid "CFT — Export options"
+msgstr "CFT — Vientiasetukset"
+
+#: CFTGramplet.py:820 CFTGramplet.py:1056
+msgid "Restore defaults"
+msgstr "Palauta oletukset"
+
+#: CFTGramplet.py:822
+msgid "Continue"
+msgstr "Jatka"
+
+#: CFTGramplet.py:840
+msgid "PNG image"
+msgstr "PNG-kuva"
+
+#: CFTGramplet.py:840
+msgid "PDF (vector)"
+msgstr "PDF (vektori)"
+
+#: CFTGramplet.py:840
+msgid "JPEG image"
+msgstr "JPEG-kuva"
+
+#: CFTGramplet.py:841
+msgid "Paper (print)"
+msgstr "Paperi (tuloste)"
+
+#: CFTGramplet.py:841
+msgid "Screen (16:9)"
+msgstr "Näyttö (16:9)"
+
+#: CFTGramplet.py:841 CFTGramplet.py:844
+msgid "Custom"
+msgstr "Mukautettu"
+
+#: CFTGramplet.py:843
+msgid "Landscape"
+msgstr "Vaaka"
+
+#: CFTGramplet.py:843
+msgid "Portrait"
+msgstr "Pysty"
+
+#: CFTGramplet.py:848
+msgid "Millimetres (mm)"
+msgstr "Millimetrit (mm)"
+
+#: CFTGramplet.py:848
+msgid "Pixels (px)"
+msgstr "Pikselit (px)"
+
+#: CFTGramplet.py:857
+msgid "File name"
+msgstr "Tiedostonimi"
+
+#: CFTGramplet.py:857
+msgid "File format"
+msgstr "Tiedostomuoto"
+
+#: CFTGramplet.py:858
+msgid "Export for"
+msgstr "Vie kohteeseen"
+
+#: CFTGramplet.py:858
+msgid "Paper size"
+msgstr "Paperikoko"
+
+#: CFTGramplet.py:859
+msgid "Orientation"
+msgstr "Suunta"
+
+#: CFTGramplet.py:859
+msgid "Image resolution"
+msgstr "Kuvan tarkkuus"
+
+#: CFTGramplet.py:860
+msgid "Width (px)"
+msgstr "Leveys (px)"
+
+#: CFTGramplet.py:860
+msgid "Height (px)"
+msgstr "Korkeus (px)"
+
+#: CFTGramplet.py:861
+msgid "Units"
+msgstr "Yksiköt"
+
+#: CFTGramplet.py:861
+msgid "Width"
+msgstr "Leveys"
+
+#: CFTGramplet.py:861
+msgid "Height"
+msgstr "Korkeus"
+
+#: CFTGramplet.py:862
+msgid "Resolution (DPI)"
+msgstr "Tarkkuus (DPI)"
+
+#: CFTGramplet.py:862
+msgid "JPEG quality"
+msgstr "JPEG-laatu"
+
+#: CFTGramplet.py:863
+msgid "Export font size factor"
+msgstr "Viennin fonttikokokerroin"
+
+#: CFTGramplet.py:874
+msgid ""
+"Export settings do not change the Gramplet preview. Colours are shared with "
+"Settings."
+msgstr ""
+"Vientiasetukset eivät muuta gramplet-esikatselua. Värit ovat yhteiset "
+"Asetusten kanssa."
+
+#: CFTGramplet.py:888
+msgid "Enter whole numbers for pixels, DPI and JPEG quality."
+msgstr "Anna pikseleille, DPI:lle ja JPEG-laadulle kokonaislukuja."
+
+#: CFTGramplet.py:916
+#, python-brace-format
+msgid "Vector PDF | {width:.1f} × {height:.1f} mm"
+msgstr "Vektori-PDF | {width:.1f} × {height:.1f} mm"
+
+#: CFTGramplet.py:918
+msgid ""
+"\n"
+"Page size uses 96 px/in; vector output has no fixed resolution."
+msgstr ""
+"\n"
+"Sivukoko käyttää arvoa 96 px/tuuma; vektoritulosteella ei ole kiinteää tarkkuutta."
+
+#: CFTGramplet.py:920
+msgid ""
+"\n"
+"Vector output has no fixed resolution."
+msgstr ""
+"\n"
+"Vektoritulosteella ei ole kiinteää tarkkuutta."
+
+#: CFTGramplet.py:923
+msgid "Output: {width:,} × {height:,} px ({megapixels:.1f} MP)"
+msgstr "Tuloste: {width:,} × {height:,} px ({megapixels:.1f} MP)"
+
+#: CFTGramplet.py:925
+#, python-brace-format
+msgid ""
+" | {dpi} DPI\n"
+"Print: {width:g} × {height:g} mm | Max. DPI: {max_dpi}"
+msgstr ""
+" | {dpi} DPI\n"
+"Tuloste: {width:g} × {height:g} mm | Enint. DPI: {max_dpi}"
+
+#: CFTGramplet.py:927
+msgid ""
+"\n"
+"Exact pixel dimensions; DPI does not affect the image."
+msgstr ""
+"\n"
+"Tarkat pikselimitat; DPI ei vaikuta kuvaan."
+
+#: CFTGramplet.py:967
+#, python-brace-format
+msgid "Width ({units})"
+msgstr "Leveys ({units})"
+
+#: CFTGramplet.py:968
+#, python-brace-format
+msgid "Height ({units})"
+msgstr "Korkeus ({units})"
+
+#: CFTGramplet.py:1030
+msgid "Enter a valid file name, without a folder path."
+msgstr "Anna kelvollinen tiedostonimi ilman kansiopolkua."
+
+#: CFTGramplet.py:1055
+msgid "CFT — Visual settings"
+msgstr "CFT — Ulkoasuasetukset"
+
+#: CFTGramplet.py:1057
+msgid ""
+"Reset all visual settings to their reference values. Select OK to apply."
+msgstr ""
+"Palauta kaikki ulkoasuasetukset viitearvoihinsa. Ota käyttöön valitsemalla "
+"OK."
+
+#: CFTGramplet.py:1058
+msgid "Close without applying changes."
+msgstr "Sulje ottamatta muutoksia käyttöön."
+
+#: CFTGramplet.py:1059
+msgid "OK"
+msgstr "OK"
+
+#: CFTGramplet.py:1059
+msgid "Apply and save these settings for all CFT views."
+msgstr "Ota nämä asetukset käyttöön ja tallenna ne kaikille CFT-näkymille."
+
+#: CFTGramplet.py:1077
+msgid "Display"
+msgstr "Näyttö"
+
+#: CFTGramplet.py:1078
+msgid "Geometry & dates"
+msgstr "Geometria ja päivämäärät"
+
+#: CFTGramplet.py:1079
+msgid "Colours"
+msgstr "Värit"
+
+#: CFTGramplet.py:1080
+msgid "Annotation"
+msgstr "Merkintä"
+
+#: CFTGramplet.py:1081
+msgid "Plot annotation (optional)"
+msgstr "Kaavion merkintä (valinnainen)"
+
+#: CFTGramplet.py:1087
+msgid ""
+"Optional text displayed at the selected anchor point. Use Enter to add a "
+"line; long lines wrap automatically. Leave empty to hide."
+msgstr ""
+"Valinnainen teksti, joka näytetään valitussa ankkuripisteessä. Lisää rivi "
+"Enterillä; pitkät rivit rivitetään automaattisesti. Jätä tyhjäksi "
+"piilottaaksesi."
+
+#: CFTGramplet.py:1099
+#, no-python-format
+msgid "Anchor X (% from left)"
+msgstr "Ankkuri X (% vasemmalta)"
+
+#: CFTGramplet.py:1100
+msgid ""
+"Preferred horizontal position of the top-left corner; adjusted if needed to "
+"fit the plot."
+msgstr ""
+"Vasemman yläkulman toivottu vaakasijainti; sitä säädetään tarvittaessa, "
+"jotta se mahtuu kaavioon."
+
+#: CFTGramplet.py:1102
+#, no-python-format
+msgid "Anchor Y (% from top)"
+msgstr "Ankkuri Y (% ylhäältä)"
+
+#: CFTGramplet.py:1103
+msgid ""
+"Preferred vertical position of the top-left corner. Text moves up if needed "
+"to fit."
+msgstr ""
+"Vasemman yläkulman toivottu pystysijainti. Teksti siirtyy tarvittaessa "
+"ylöspäin, jotta se mahtuu."
+
+#: CFTGramplet.py:1116
+msgid "Annotation font size factor"
+msgstr "Merkinnän fonttikokokerroin"
+
+#: CFTGramplet.py:1122
+msgid ""
+"Adjust the annotation font size in the preview and exports. 1.0 is the "
+"reference size. Text wraps without automatic font reduction."
+msgstr ""
+"Säädä merkinnän fonttikokoa esikatselussa ja vienneissä. 1,0 on viitekoko. "
+"Teksti rivitetään ilman fontin automaattista pienentämistä."
+
+#: CFTGramplet.py:1129
+#, no-python-format
+msgid "Annotation width (% of plot)"
+msgstr "Merkinnän leveys (% kaaviosta)"
+
+#: CFTGramplet.py:1135
+msgid ""
+"Set the width of the left-aligned text block as a percentage of the plot. "
+"Text wraps at the selected width or the available space, without changing "
+"its font size."
+msgstr ""
+"Aseta vasemmalle tasatun tekstilohkon leveys prosentteina kaaviosta. Teksti "
+"rivitetään valittuun leveyteen tai käytettävissä olevaan tilaan fonttikokoa "
+"muuttamatta."
+
+#: CFTGramplet.py:1143
+msgid ""
+"Adjust the size of individual names, dates and ages in the on-screen tree. "
+"The title and export labels have separate size settings."
+msgstr ""
+"Säädä yksittäisten nimien, päivämäärien ja ikien kokoa näytön sukupuussa. "
+"Otsikolla ja vientimerkinnöillä on omat kokoasetuksensa."
+
+#: CFTGramplet.py:1144
+msgid ""
+"Adjust the automatic CFT title size in the preview and exports, "
+"independently of individual labels."
+msgstr ""
+"Säädä automaattisen CFT-otsikon kokoa esikatselussa ja vienneissä "
+"yksittäisistä merkinnöistä riippumatta."
+
+#: CFTGramplet.py:1145
+msgid ""
+"Longer words are abbreviated to four characters followed by a dot. In "
+"generations 0 and 1, full words may be retained when space permits."
+msgstr ""
+"Pidemmät sanat lyhennetään neljään merkkiin ja pisteeseen. Sukupolvissa 0 ja"
+" 1 kokonaiset sanat voidaan säilyttää, jos tila riittää."
+
+#: CFTGramplet.py:1147
+msgid ""
+"Adjust the thickness of box outlines, date lines and arrow shafts. 1.0 is "
+"the default; known date lines retain a minimum visible thickness."
+msgstr ""
+"Säädä laatikoiden reunaviivojen, päivämääräviivojen ja nuolten varsien "
+"paksuutta. 1,0 on oletus; tunnetut päivämääräviivat säilyttävät näkyvän "
+"vähimmäispaksuuden."
+
+#: CFTGramplet.py:1148
+msgid ""
+"Adjust the curvature of short connecting arrows. 1.0 is the new reference "
+"curvature (equivalent to the former 1.4). Larger values generally produce "
+"more curved connectors."
+msgstr ""
+"Säädä lyhyiden yhdysnuolten kaarevuutta. 1,0 on uusi viitekaarevuus (vastaa "
+"aiempaa arvoa 1,4). Suuremmat arvot tuottavat yleensä kaarevampia yhteyksiä."
+
+#: CFTGramplet.py:1150
+#, no-python-format
+msgid ""
+"Adjust the curvature of long connecting arrows (horizontal span at least 18%"
+" of the normalized tree width), including many pedigree-collapse links. 1.0 "
+"is the new reference curvature (equivalent to the former 1.4)."
+msgstr ""
+"Säädä pitkien yhdysnuolten kaarevuutta (vaakasuora jänne vähintään 18% "
+"sukupuun normalisoidusta leveydestä), mukaan lukien monet esivanhempien "
+"kadon yhteydet. 1,0 on uusi viitekaarevuus (vastaa aiempaa arvoa 1,4)."
+
+#: CFTGramplet.py:1151
+msgid ""
+"Controls the lateral clearance of arrows that curve back to reach the target"
+" box. Increase to give the return curve more room. Normal arrows are "
+"unchanged."
+msgstr ""
+"Säätää takaisin kaartuvien nuolten sivuttaisvälystä niiden saavuttaessa "
+"kohdelaatikon. Suurenna antaaksesi paluukaarelle enemmän tilaa. Tavalliset "
+"nuolet eivät muutu."
+
+#: CFTGramplet.py:1153
+msgid ""
+"Adjust the size of arrowheads independently of the arrow shafts. 1.0 is the "
+"reference size; smaller values reduce it and larger values increase it."
+msgstr ""
+"Säädä nuolenkärkien kokoa varsista riippumatta. 1,0 on viitekoko; pienemmät "
+"arvot pienentävät ja suuremmat suurentavat sitä."
+
+#: CFTGramplet.py:1154
+msgid ""
+"Adjust the opacity of the filled marriage and divorce rings. 0 is "
+"transparent and 1 is opaque; outlines remain visible."
+msgstr ""
+"Säädä täytettyjen avioliitto- ja avioerorenkaiden peittävyyttä. 0 on "
+"läpinäkyvä ja 1 peittävä; ääriviivat pysyvät näkyvissä."
+
+#: CFTGramplet.py:1155
+msgid ""
+"Adjust the size of dots marking missing or estimated dates. 1.0 is the "
+"reference size."
+msgstr ""
+"Säädä puuttuvia tai arvioituja päivämääriä merkitsevien pisteiden kokoa. 1,0"
+" on viitekoko."
+
+#: CFTGramplet.py:1156
+msgid ""
+"Without a recorded death event, ages above this threshold are represented as"
+" deceased with an estimated, dotted endpoint. Children without a recorded "
+"death are presumed alive up to this age; beyond it, use the last dated "
+"evidence of life."
+msgstr ""
+"Jos kuolemaa ei ole kirjattu, tämän rajan ylittävät iät esitetään kuolleina "
+"arvioidulla, pisteviivaisella päätepisteellä. Lapset, joiden kuolemaa ei ole"
+" kirjattu, oletetaan eläviksi tähän ikään asti; sen jälkeen käytetään "
+"viimeisintä päivättyä elossaolon todistetta."
+
+#: CFTGramplet.py:1158
+msgid ""
+"Controls the vertical time scale of the representation. Auto determines the "
+"scale from the data. Increasing the number of years reduces the height of "
+"individual boxes and helps prevent overlaps between generations."
+msgstr ""
+"Säätää esityksen pystysuoraa aikaskaalaa. Auto määrittää skaalan tiedoista. "
+"Vuosien lisääminen pienentää yksittäisten laatikoiden korkeutta ja auttaa "
+"estämään sukupolvien päällekkäisyyksiä."
+
+#: CFTGramplet.py:1160
+msgid ""
+"Show the automatic title naming the root couple in the preview and exports. "
+"Hide it to give the tree more vertical space."
+msgstr ""
+"Näytä juuriparin nimeävä automaattinen otsikko esikatselussa ja vienneissä. "
+"Piilota se antaaksesi sukupuulle enemmän pystytilaa."
+
+#: CFTGramplet.py:1161
+msgid ""
+"Show the source family tree name and the date the visualization was "
+"generated."
+msgstr "Näytä lähdesukupuun nimi ja visualisoinnin luontipäivä."
+
+#: CFTGramplet.py:1162
+msgid ""
+"Show the birth and death years inside the individual boxes when available."
+msgstr ""
+"Näytä syntymä- ja kuolinvuodet yksittäisten laatikoiden sisällä, kun ne ovat"
+" saatavilla."
+
+#: CFTGramplet.py:1163
+msgid ""
+"Show individual ages when the available dates permit their calculation."
+msgstr ""
+"Näytä henkilöiden iät, kun käytettävissä olevat päivämäärät mahdollistavat "
+"niiden laskemisen."
+
+#: CFTGramplet.py:1164
+msgid ""
+"Show one tick on the outer edge of the individual box for each previous or "
+"subsequent marriage."
+msgstr ""
+"Näytä henkilölaatikon ulkoreunalla merkki jokaista aiempaa tai myöhempää "
+"avioliittoa kohden."
+
+#: CFTGramplet.py:1165
+msgid "Show the click, zoom and pan hint when hovering over a CFT canvas."
+msgstr ""
+"Näytä napsautus-, zoomaus- ja siirtovihje, kun osoitin on CFT-alueen päällä."
+
+#: CFTGramplet.py:1166
+msgid "Choose the fill colour for male individuals and their child symbols."
+msgstr "Valitse miesten ja heidän lapsisymboliensa täyttöväri."
+
+#: CFTGramplet.py:1167
+msgid "Choose the fill colour for female individuals and their child symbols."
+msgstr "Valitse naisten ja heidän lapsisymboliensa täyttöväri."
+
+#: CFTGramplet.py:1168
+msgid ""
+"Choose the fill colour for individuals and children whose sex is unknown."
+msgstr ""
+"Valitse sellaisten henkilöiden ja lasten täyttöväri, joiden sukupuoli on "
+"tuntematon."
+
+#: CFTGramplet.py:1169
+msgid ""
+"Choose the background colour of the tree and legend, including exports."
+msgstr "Valitse sukupuun ja selitteen taustaväri, myös vienneissä."
+
+#: CFTGramplet.py:1172
+msgid "Individual labels font size factor"
+msgstr "Yksittäisten merkintöjen fonttikokokerroin"
+
+#: CFTGramplet.py:1173
+msgid "Title font size factor"
+msgstr "Otsikon fonttikokokerroin"
+
+#: CFTGramplet.py:1174
+msgid "Abbreviate words longer than (characters)"
+msgstr "Lyhennä sanat, jotka ovat pidempiä kuin (merkkiä)"
+
+#: CFTGramplet.py:1175
+msgid "Line width factor"
+msgstr "Viivanleveyskerroin"
+
+#: CFTGramplet.py:1176
+msgid "Short arrow curvature"
+msgstr "Lyhyiden nuolten kaarevuus"
+
+#: CFTGramplet.py:1177
+msgid "Long arrow curvature"
+msgstr "Pitkien nuolten kaarevuus"
+
+#: CFTGramplet.py:1178
+msgid "Arrow return clearance factor"
+msgstr "Nuolen paluun välyskerroin"
+
+#: CFTGramplet.py:1179
+msgid "Arrowhead size factor"
+msgstr "Nuolenkärjen kokokerroin"
+
+#: CFTGramplet.py:1180
+msgid "Ring opacity"
+msgstr "Renkaiden peittävyys"
+
+#: CFTGramplet.py:1181
+msgid "Missing value dot size factor"
+msgstr "Puuttuvan arvon pisteen kokokerroin"
+
+#: CFTGramplet.py:1182
+msgid "Maximum assumed lifespan (years)"
+msgstr "Oletettu enimmäiselinikä (vuotta)"
+
+#: CFTGramplet.py:1198
+msgid "Years per generation box"
+msgstr "Vuotta sukupolvilaatikkoa kohden"
+
+#: CFTGramplet.py:1201
+msgid "Auto"
+msgstr "Auto"
+
+#: CFTGramplet.py:1214
+msgid "Show title"
+msgstr "Näytä otsikko"
+
+#: CFTGramplet.py:1214
+msgid "Show tree name and generation date"
+msgstr "Näytä sukupuun nimi ja luontipäivä"
+
+#: CFTGramplet.py:1215
+msgid "Show birth and death dates"
+msgstr "Näytä syntymä- ja kuolinpäivät"
+
+#: CFTGramplet.py:1215
+msgid "Show ages"
+msgstr "Näytä iät"
+
+#: CFTGramplet.py:1216
+msgid "Show previous and subsequent marriages"
+msgstr "Näytä aiemmat ja myöhemmät avioliitot"
+
+#: CFTGramplet.py:1217
+msgid "Show interaction hints"
+msgstr "Näytä käyttövihjeet"
+
+#: CFTGramplet.py:1233
+msgid "Male colour"
+msgstr "Miesten väri"
+
+#: CFTGramplet.py:1233
+msgid "Female colour"
+msgstr "Naisten väri"
+
+#: CFTGramplet.py:1233
+msgid "Unknown sex colour"
+msgstr "Tuntemattoman sukupuolen väri"
+
+#: CFTGramplet.py:1233
+msgid "Background colour"
+msgstr "Taustaväri"
+
+#: CFTGramplet.py:1244
+msgid "Restore default colours"
+msgstr "Palauta oletusvärit"
+
+#: CFTGramplet.py:1245
+msgid "Reset only the four colours. Select OK to apply."
+msgstr "Palauta vain neljä väriä. Ota käyttöön valitsemalla OK."
+
+#: CFTGramplet.py:1248
+msgid "Choose light colours for contrast with dark labels and lines."
+msgstr ""
+"Valitse vaaleat värit, jotta ne erottuvat tummista merkinnöistä ja "
+"viivoista."
+
+#: CFTGramplet.py:1286
+msgid "CFT — Legend"
+msgstr "CFT — Selite"
+
+#: CFTGramplet.py:1287 CFTGramplet.py:1307
+msgid "Close"
+msgstr "Sulje"
+
+#: CFTGramplet.py:1509
+msgid "No active person. Select a person in Gramps."
+msgstr "Ei aktiivista henkilöä. Valitse henkilö Grampsissa."
+
+#: CFTGramplet.py:1514
+#, python-brace-format
+msgid "CFT preprocessing error: {error}"
+msgstr "CFT:n esikäsittelyvirhe: {error}"
+
+#: cft_cairo_renderer.py:944 cft_cairo_renderer.py:1643
+msgid "b."
+msgstr "s."
+
+#: cft_cairo_renderer.py:946 cft_cairo_renderer.py:1644
+msgid "d."
+msgstr "k."
+
+#: cft_cairo_renderer.py:1022
+#, python-brace-format
+msgid "CFT for {husband} and {wife}"
+msgstr "CFT: {husband} ja {wife}"
+
+#: cft_cairo_renderer.py:1029
+#, python-brace-format
+msgid "Generated on {date}"
+msgstr "Luotu {date}"
+
+#: cft_cairo_renderer.py:1365
+msgid "Choose a valid image resolution."
+msgstr "Valitse kelvollinen kuvan tarkkuus."
+
+#: cft_cairo_renderer.py:1367
+msgid "Enter a positive whole-pixel screen width."
+msgstr "Anna positiivinen näytön leveys kokonaisina pikseleinä."
+
+#: cft_cairo_renderer.py:1373
+msgid "Choose positive dimensions and a valid export mode."
+msgstr "Valitse positiiviset mitat ja kelvollinen vientitila."
+
+#: cft_cairo_renderer.py:1389
+msgid "Resolution must be between 72 and 1200 DPI."
+msgstr "Tarkkuuden on oltava välillä 72–1200 DPI."
+
+#: cft_cairo_renderer.py:1392
+#, python-brace-format
+msgid "Maximum resolution for this page: {dpi} DPI ({pixels} px per side)."
+msgstr "Tämän sivun enimmäistarkkuus: {dpi} DPI ({pixels} px sivua kohden)."
+
+#: cft_cairo_renderer.py:1396
+#, python-brace-format
+msgid "Choose 100–{pixels} pixels per side."
+msgstr "Valitse 100–{pixels} pikseliä sivua kohden."
+
+#: cft_cairo_renderer.py:1408
+msgid "PDF dimensions must be between 1 and 5080 mm."
+msgstr "PDF:n mittojen on oltava välillä 1–5080 mm."
+
+#: cft_cairo_renderer.py:1416
+msgid "Font size factor must be between 0.5 and 2.0."
+msgstr "Fonttikokokertoimen on oltava välillä 0,5–2,0."
+
+#: cft_cairo_renderer.py:1421
+msgid "Unknown file type."
+msgstr "Tuntematon tiedostotyyppi."
+
+#: cft_cairo_renderer.py:1423
+msgid "JPEG quality must be between 1 and 100."
+msgstr "JPEG-laadun on oltava välillä 1–100."
+
+#: cft_cairo_renderer.py:1570
+msgid "JPEG encoding failed."
+msgstr "JPEG-koodaus epäonnistui."
+
+#: cft_cairo_renderer.py:1586
+msgid "Without further news"
+msgstr "Ei myöhempiä tietoja"
+
+#: cft_cairo_renderer.py:1587
+msgid "Died in infancy (under 5 years)"
+msgstr "Kuoli lapsena (alle 5-vuotiaana)"
+
+#: cft_cairo_renderer.py:1588
+msgid "Died as a minor (5–17 years)"
+msgstr "Kuoli alaikäisenä (5–17-vuotiaana)"
+
+#: cft_cairo_renderer.py:1589
+msgid "Alive or died with no recorded descendants"
+msgstr "Elossa tai kuollut ilman kirjattuja jälkeläisiä"
+
+#: cft_cairo_renderer.py:1590
+msgid "With partner but no recorded descendants"
+msgstr "Kumppani, mutta ei kirjattuja jälkeläisiä"
+
+#: cft_cairo_renderer.py:1591
+msgid "With recorded descendants"
+msgstr "Kirjattuja jälkeläisiä"
+
+#: cft_cairo_renderer.py:1592
+msgid "Direct ancestor (arrow to the next couple)"
+msgstr "Suora esivanhempi (nuoli seuraavaan pariin)"
+
+#: cft_cairo_renderer.py:1628
+msgid "Contextual Family Trees — Legend"
+msgstr "Kontekstuaaliset sukupuut — Selite"
+
+#: cft_cairo_renderer.py:1640
+msgid "Husband"
+msgstr "Aviomies"
+
+#: cft_cairo_renderer.py:1641
+msgid "Wife"
+msgstr "Vaimo"
+
+#: cft_cairo_renderer.py:1655
+msgid "Marriage recorded"
+msgstr "Avioliitto kirjattu"
+
+#: cft_cairo_renderer.py:1657
+msgid "Marriage date known"
+msgstr "Vihkipäivä tiedossa"
+
+#: cft_cairo_renderer.py:1659
+msgid "Divorce date known"
+msgstr "Avioeropäivä tiedossa"
+
+#: cft_cairo_renderer.py:1661
+msgid "Divorce recorded"
+msgstr "Avioero kirjattu"
+
+#: cft_cairo_renderer.py:1663
+msgid "Missing value"
+msgstr "Puuttuva arvo"
+
+#: cft_cairo_renderer.py:1667
+msgid "Previous marriage"
+msgstr "Aiempi avioliitto"
+
+#: cft_cairo_renderer.py:1667
+msgid "Subsequent marriage"
+msgstr "Myöhempi avioliitto"
+
+#: cft_cairo_renderer.py:1676
+msgid "Male"
+msgstr "Mies"
+
+#: cft_cairo_renderer.py:1676
+msgid "Female"
+msgstr "Nainen"
+
+#: cft_cairo_renderer.py:1677
+msgid "Unknown sex"
+msgstr "Tuntematon sukupuoli"
+
+#: cft_cairo_renderer.py:1680
+msgid "Children"
+msgstr "Lapset"
+
+#: cft_cairo_renderer.py:1694
+msgid "Dotted endpoint: missing date estimated for drawing."
+msgstr ""
+"Pisteviivainen päätepiste: puuttuva päivämäärä arvioitu piirtämistä varten."
+
+#: cft_cairo_renderer.py:1695
+msgid "Date prefixes: ~ estimated, < before, > after, ? unknown."
+msgstr ""
+"Päivämäärän etuliitteet: ~ arvioitu, < ennen, > jälkeen, ? tuntematon."
+
+#: cft_cairo_renderer.py:1696
+msgid ""
+"Dashed empty box: insufficient dates; one edge tick per other marriage."
+msgstr ""
+"Katkoviivainen tyhjä laatikko: riittämättömät päivämäärät; yksi reunamerkki "
+"kutakin muuta avioliittoa kohden."
+
+#: cft_person_details.py:71
+msgid "Unknown partner"
+msgstr "Tuntematon kumppani"

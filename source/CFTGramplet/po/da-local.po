@@ -1,0 +1,949 @@
+# Translation for the 0.9.0 Contextual Family Trees gramplet addon for Gramps.
+# Copyright (C) 2026 José Luís Cabral de Moura Borges
+# This file is distributed under the same license as the Contextual Family Trees package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+# Machine translation by Claude AI (Anthropic), 2026 - needs review by a native speaker.
+msgid ""
+msgstr ""
+"Project-Id-Version: Contextual Family Trees 0.9.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-30 19:07-0600\n"
+"PO-Revision-Date: 2026-12-01 01:16+0000\n"
+"Last-Translator: Claude AI (machine translation) <noreply@anthropic.com>\n"
+"Language-Team: Danish <https://hosted.weblate.org/projects/gramps-project/addons/da/>\n"
+"Language: da\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#: CFTGramplet.gpr.py:31 CFTGramplet.gpr.py:42
+msgid "Contextual Family Trees"
+msgstr "Kontekstuelle stamtræer"
+
+#: CFTGramplet.gpr.py:33
+msgid ""
+"Contextual Family Trees - active person, spouses and their parental families"
+msgstr ""
+"Kontekstuelle stamtræer - aktiv person, ægtefæller og deres "
+"oprindelsesfamilier"
+
+#: CFTGramplet.py:67
+msgid "Fit to window"
+msgstr "Tilpas til vindue"
+
+#: CFTGramplet.py:68
+msgid "Zoom out"
+msgstr "Zoom ud"
+
+#: CFTGramplet.py:69
+msgid "Zoom in"
+msgstr "Zoom ind"
+
+#: CFTGramplet.py:71
+#, no-python-format
+msgid "Show the entire CFT (100%)"
+msgstr "Vis hele CFT'en (100%)"
+
+#: CFTGramplet.py:94
+msgid ""
+"Click for details; double-click to change root; scroll to zoom; drag to pan."
+msgstr ""
+"Klik for detaljer; dobbeltklik for at skifte rod; rul for at zoome; træk for"
+" at panorere."
+
+#: CFTGramplet.py:276
+msgid "Standard"
+msgstr "Standard"
+
+#: CFTGramplet.py:276
+msgid "High"
+msgstr "Høj"
+
+#: CFTGramplet.py:277
+msgid "Very high"
+msgstr "Meget høj"
+
+#: CFTGramplet.py:277
+msgid "Ultra high"
+msgstr "Ultrahøj"
+
+#: CFTGramplet.py:300 CFTGramplet.py:1496
+msgid "Select a person with a complete root couple."
+msgstr "Vælg en person med et komplet rodpar."
+
+#: CFTGramplet.py:303
+msgid "Open window"
+msgstr "Åbn vindue"
+
+#: CFTGramplet.py:306 CFTGramplet.py:581
+msgid "Save As…"
+msgstr "Gem som…"
+
+#: CFTGramplet.py:313 CFTGramplet.py:1373
+msgid "Ancestor generations"
+msgstr "Anegenerationer"
+
+#: CFTGramplet.py:316
+msgid "Back"
+msgstr "Tilbage"
+
+#: CFTGramplet.py:317
+msgid "Return to the previous CFT, including the sidebar zoom and position"
+msgstr ""
+"Vend tilbage til den forrige CFT, inklusive sidepanelets zoom og position"
+
+#: CFTGramplet.py:322
+msgid "Settings"
+msgstr "Indstillinger"
+
+#: CFTGramplet.py:324
+msgid "Legend"
+msgstr "Signaturforklaring"
+
+#: CFTGramplet.py:329
+msgid "Help"
+msgstr "Hjælp"
+
+#: CFTGramplet.py:332
+msgid "Select a person with a partner."
+msgstr "Vælg en person med en partner."
+
+#: CFTGramplet.py:360 CFTGramplet.py:1499
+msgid "No family tree open."
+msgstr "Intet stamtræ åbent."
+
+#: CFTGramplet.py:369
+#, python-brace-format
+msgid "CFT design: {link} — {journal}"
+msgstr "CFT-design: {link} — {journal}"
+
+#: CFTGramplet.py:380
+msgid "A contextual family tree visualization design (DOI)"
+msgstr "Et visualiseringsdesign for kontekstuelle stamtræer (DOI)"
+
+#: CFTGramplet.py:490 CFTGramplet.py:524
+#, python-brace-format
+msgid "CFT drawing failed: {error}"
+msgstr "Tegning af CFT mislykkedes: {error}"
+
+#: CFTGramplet.py:509
+#, python-brace-format
+msgid "Preparing {cft_id}…"
+msgstr "Forbereder {cft_id}…"
+
+#: CFTGramplet.py:551
+#, python-brace-format
+msgid "Contextual Family Tree — {cft_id}"
+msgstr "Kontekstuelt stamtræ — {cft_id}"
+
+#: CFTGramplet.py:551 CFTGramplet.py:563
+msgid "Contextual Family Tree"
+msgstr "Kontekstuelt stamtræ"
+
+#: CFTGramplet.py:613
+#, python-brace-format
+msgid "Unable to read person details: {error}"
+msgstr "Kunne ikke læse persondetaljer: {error}"
+
+#: CFTGramplet.py:645
+msgid "Birth"
+msgstr "Fødsel"
+
+#: CFTGramplet.py:647
+msgid "Marriage"
+msgstr "Ægteskab"
+
+#: CFTGramplet.py:650
+msgid "Death"
+msgstr "Død"
+
+#: CFTGramplet.py:652
+msgid "No life events recorded."
+msgstr "Ingen livsbegivenheder registreret."
+
+#: CFTGramplet.py:663
+msgid "Edit person"
+msgstr "Redigér person"
+
+#: CFTGramplet.py:664
+msgid "Open the Gramps person editor without changing the CFT root"
+msgstr "Åbn Gramps' personredigering uden at ændre CFT-roden"
+
+#: CFTGramplet.py:673
+msgid "Set as CFT root"
+msgstr "Angiv som CFT-rod"
+
+#: CFTGramplet.py:674
+msgid "Show the CFT for this person and select them in Gramps"
+msgstr "Vis CFT'en for denne person og vælg personen i Gramps"
+
+#: CFTGramplet.py:702
+#, python-brace-format
+msgid "Unable to edit person: {error}"
+msgstr "Kunne ikke redigere person: {error}"
+
+#: CFTGramplet.py:773
+#, python-brace-format
+msgid "Save CFT as {file_type}"
+msgstr "Gem CFT som {file_type}"
+
+#: CFTGramplet.py:775 CFTGramplet.py:821 CFTGramplet.py:1058
+msgid "Cancel"
+msgstr "Afbryd"
+
+#: CFTGramplet.py:776
+msgid "Save"
+msgstr "Gem"
+
+#: CFTGramplet.py:782
+#, python-brace-format
+msgid "{file_type} files ({patterns})"
+msgstr "{file_type}-filer ({patterns})"
+
+#: CFTGramplet.py:798
+#, python-brace-format
+msgid "Use a filename ending in {extensions}"
+msgstr "Brug et filnavn, der ender på {extensions}"
+
+#: CFTGramplet.py:803
+#, python-brace-format
+msgid "{file_type} export failed: {error}"
+msgstr "{file_type}-eksport mislykkedes: {error}"
+
+#: CFTGramplet.py:819
+msgid "CFT — Export options"
+msgstr "CFT — Eksportindstillinger"
+
+#: CFTGramplet.py:820 CFTGramplet.py:1056
+msgid "Restore defaults"
+msgstr "Gendan standardværdier"
+
+#: CFTGramplet.py:822
+msgid "Continue"
+msgstr "Fortsæt"
+
+#: CFTGramplet.py:840
+msgid "PNG image"
+msgstr "PNG-billede"
+
+#: CFTGramplet.py:840
+msgid "PDF (vector)"
+msgstr "PDF (vektor)"
+
+#: CFTGramplet.py:840
+msgid "JPEG image"
+msgstr "JPEG-billede"
+
+#: CFTGramplet.py:841
+msgid "Paper (print)"
+msgstr "Papir (udskrift)"
+
+#: CFTGramplet.py:841
+msgid "Screen (16:9)"
+msgstr "Skærm (16:9)"
+
+#: CFTGramplet.py:841 CFTGramplet.py:844
+msgid "Custom"
+msgstr "Tilpasset"
+
+#: CFTGramplet.py:843
+msgid "Landscape"
+msgstr "Liggende"
+
+#: CFTGramplet.py:843
+msgid "Portrait"
+msgstr "Stående"
+
+#: CFTGramplet.py:848
+msgid "Millimetres (mm)"
+msgstr "Millimeter (mm)"
+
+#: CFTGramplet.py:848
+msgid "Pixels (px)"
+msgstr "Pixels (px)"
+
+#: CFTGramplet.py:857
+msgid "File name"
+msgstr "Filnavn"
+
+#: CFTGramplet.py:857
+msgid "File format"
+msgstr "Filformat"
+
+#: CFTGramplet.py:858
+msgid "Export for"
+msgstr "Eksportér til"
+
+#: CFTGramplet.py:858
+msgid "Paper size"
+msgstr "Papirstørrelse"
+
+#: CFTGramplet.py:859
+msgid "Orientation"
+msgstr "Retning"
+
+#: CFTGramplet.py:859
+msgid "Image resolution"
+msgstr "Billedopløsning"
+
+#: CFTGramplet.py:860
+msgid "Width (px)"
+msgstr "Bredde (px)"
+
+#: CFTGramplet.py:860
+msgid "Height (px)"
+msgstr "Højde (px)"
+
+#: CFTGramplet.py:861
+msgid "Units"
+msgstr "Enheder"
+
+#: CFTGramplet.py:861
+msgid "Width"
+msgstr "Bredde"
+
+#: CFTGramplet.py:861
+msgid "Height"
+msgstr "Højde"
+
+#: CFTGramplet.py:862
+msgid "Resolution (DPI)"
+msgstr "Opløsning (DPI)"
+
+#: CFTGramplet.py:862
+msgid "JPEG quality"
+msgstr "JPEG-kvalitet"
+
+#: CFTGramplet.py:863
+msgid "Export font size factor"
+msgstr "Skriftstørrelsesfaktor ved eksport"
+
+#: CFTGramplet.py:874
+msgid ""
+"Export settings do not change the Gramplet preview. Colours are shared with "
+"Settings."
+msgstr ""
+"Eksportindstillinger ændrer ikke gramplettens forhåndsvisning. Farverne "
+"deles med Indstillinger."
+
+#: CFTGramplet.py:888
+msgid "Enter whole numbers for pixels, DPI and JPEG quality."
+msgstr "Indtast hele tal for pixels, DPI og JPEG-kvalitet."
+
+#: CFTGramplet.py:916
+#, python-brace-format
+msgid "Vector PDF | {width:.1f} × {height:.1f} mm"
+msgstr "Vektor-PDF | {width:.1f} × {height:.1f} mm"
+
+#: CFTGramplet.py:918
+msgid ""
+"\n"
+"Page size uses 96 px/in; vector output has no fixed resolution."
+msgstr ""
+"\n"
+"Sidestørrelsen bruger 96 px/tomme; vektoroutput har ingen fast opløsning."
+
+#: CFTGramplet.py:920
+msgid ""
+"\n"
+"Vector output has no fixed resolution."
+msgstr ""
+"\n"
+"Vektoroutput har ingen fast opløsning."
+
+#: CFTGramplet.py:923
+msgid "Output: {width:,} × {height:,} px ({megapixels:.1f} MP)"
+msgstr "Output: {width:,} × {height:,} px ({megapixels:.1f} MP)"
+
+#: CFTGramplet.py:925
+#, python-brace-format
+msgid ""
+" | {dpi} DPI\n"
+"Print: {width:g} × {height:g} mm | Max. DPI: {max_dpi}"
+msgstr ""
+" | {dpi} DPI\n"
+"Udskrift: {width:g} × {height:g} mm | Maks. DPI: {max_dpi}"
+
+#: CFTGramplet.py:927
+msgid ""
+"\n"
+"Exact pixel dimensions; DPI does not affect the image."
+msgstr ""
+"\n"
+"Nøjagtige pixelmål; DPI påvirker ikke billedet."
+
+#: CFTGramplet.py:967
+#, python-brace-format
+msgid "Width ({units})"
+msgstr "Bredde ({units})"
+
+#: CFTGramplet.py:968
+#, python-brace-format
+msgid "Height ({units})"
+msgstr "Højde ({units})"
+
+#: CFTGramplet.py:1030
+msgid "Enter a valid file name, without a folder path."
+msgstr "Indtast et gyldigt filnavn uden mappesti."
+
+#: CFTGramplet.py:1055
+msgid "CFT — Visual settings"
+msgstr "CFT — Visuelle indstillinger"
+
+#: CFTGramplet.py:1057
+msgid ""
+"Reset all visual settings to their reference values. Select OK to apply."
+msgstr ""
+"Nulstil alle visuelle indstillinger til deres referenceværdier. Vælg OK for "
+"at anvende."
+
+#: CFTGramplet.py:1058
+msgid "Close without applying changes."
+msgstr "Luk uden at anvende ændringerne."
+
+#: CFTGramplet.py:1059
+msgid "OK"
+msgstr "OK"
+
+#: CFTGramplet.py:1059
+msgid "Apply and save these settings for all CFT views."
+msgstr "Anvend og gem disse indstillinger for alle CFT-visninger."
+
+#: CFTGramplet.py:1077
+msgid "Display"
+msgstr "Visning"
+
+#: CFTGramplet.py:1078
+msgid "Geometry & dates"
+msgstr "Geometri og datoer"
+
+#: CFTGramplet.py:1079
+msgid "Colours"
+msgstr "Farver"
+
+#: CFTGramplet.py:1080
+msgid "Annotation"
+msgstr "Annotation"
+
+#: CFTGramplet.py:1081
+msgid "Plot annotation (optional)"
+msgstr "Annotation på diagrammet (valgfri)"
+
+#: CFTGramplet.py:1087
+msgid ""
+"Optional text displayed at the selected anchor point. Use Enter to add a "
+"line; long lines wrap automatically. Leave empty to hide."
+msgstr ""
+"Valgfri tekst, der vises ved det valgte ankerpunkt. Brug Enter for at "
+"tilføje en linje; lange linjer ombrydes automatisk. Lad feltet være tomt for"
+" at skjule."
+
+#: CFTGramplet.py:1099
+#, no-python-format
+msgid "Anchor X (% from left)"
+msgstr "Anker X (% fra venstre)"
+
+#: CFTGramplet.py:1100
+msgid ""
+"Preferred horizontal position of the top-left corner; adjusted if needed to "
+"fit the plot."
+msgstr ""
+"Foretrukken vandret placering af øverste venstre hjørne; justeres om "
+"nødvendigt, så det passer i diagrammet."
+
+#: CFTGramplet.py:1102
+#, no-python-format
+msgid "Anchor Y (% from top)"
+msgstr "Anker Y (% fra toppen)"
+
+#: CFTGramplet.py:1103
+msgid ""
+"Preferred vertical position of the top-left corner. Text moves up if needed "
+"to fit."
+msgstr ""
+"Foretrukken lodret placering af øverste venstre hjørne. Teksten flyttes op "
+"om nødvendigt, så den passer."
+
+#: CFTGramplet.py:1116
+msgid "Annotation font size factor"
+msgstr "Skriftstørrelsesfaktor for annotation"
+
+#: CFTGramplet.py:1122
+msgid ""
+"Adjust the annotation font size in the preview and exports. 1.0 is the "
+"reference size. Text wraps without automatic font reduction."
+msgstr ""
+"Justér annotationens skriftstørrelse i forhåndsvisning og eksport. 1,0 er "
+"referencestørrelsen. Teksten ombrydes uden automatisk formindskelse af "
+"skriften."
+
+#: CFTGramplet.py:1129
+#, no-python-format
+msgid "Annotation width (% of plot)"
+msgstr "Annotationens bredde (% af diagrammet)"
+
+#: CFTGramplet.py:1135
+msgid ""
+"Set the width of the left-aligned text block as a percentage of the plot. "
+"Text wraps at the selected width or the available space, without changing "
+"its font size."
+msgstr ""
+"Angiv bredden af den venstrestillede tekstblok som en procentdel af "
+"diagrammet. Teksten ombrydes ved den valgte bredde eller den tilgængelige "
+"plads uden at ændre skriftstørrelsen."
+
+#: CFTGramplet.py:1143
+msgid ""
+"Adjust the size of individual names, dates and ages in the on-screen tree. "
+"The title and export labels have separate size settings."
+msgstr ""
+"Justér størrelsen af de enkelte navne, datoer og aldre i træet på skærmen. "
+"Titel og eksportetiketter har egne størrelsesindstillinger."
+
+#: CFTGramplet.py:1144
+msgid ""
+"Adjust the automatic CFT title size in the preview and exports, "
+"independently of individual labels."
+msgstr ""
+"Justér størrelsen af den automatiske CFT-titel i forhåndsvisning og eksport,"
+" uafhængigt af de enkelte etiketter."
+
+#: CFTGramplet.py:1145
+msgid ""
+"Longer words are abbreviated to four characters followed by a dot. In "
+"generations 0 and 1, full words may be retained when space permits."
+msgstr ""
+"Længere ord forkortes til fire tegn efterfulgt af et punktum. I generation 0"
+" og 1 kan hele ord bevares, hvis pladsen tillader det."
+
+#: CFTGramplet.py:1147
+msgid ""
+"Adjust the thickness of box outlines, date lines and arrow shafts. 1.0 is "
+"the default; known date lines retain a minimum visible thickness."
+msgstr ""
+"Justér tykkelsen af boksrammer, datolinjer og pileskafter. 1,0 er standard; "
+"kendte datolinjer bevarer en synlig minimumstykkelse."
+
+#: CFTGramplet.py:1148
+msgid ""
+"Adjust the curvature of short connecting arrows. 1.0 is the new reference "
+"curvature (equivalent to the former 1.4). Larger values generally produce "
+"more curved connectors."
+msgstr ""
+"Justér krumningen af korte forbindelsespile. 1,0 er den nye "
+"referencekrumning (svarer til den tidligere 1,4). Større værdier giver som "
+"regel mere buede forbindelser."
+
+#: CFTGramplet.py:1150
+#, no-python-format
+msgid ""
+"Adjust the curvature of long connecting arrows (horizontal span at least 18%"
+" of the normalized tree width), including many pedigree-collapse links. 1.0 "
+"is the new reference curvature (equivalent to the former 1.4)."
+msgstr ""
+"Justér krumningen af lange forbindelsespile (vandret spænd på mindst 18% af "
+"træets normaliserede bredde), herunder mange forbindelser ved anesammenfald."
+" 1,0 er den nye referencekrumning (svarer til den tidligere 1,4)."
+
+#: CFTGramplet.py:1151
+msgid ""
+"Controls the lateral clearance of arrows that curve back to reach the target"
+" box. Increase to give the return curve more room. Normal arrows are "
+"unchanged."
+msgstr ""
+"Styrer sideafstanden for pile, der bøjer tilbage for at nå målboksen. Øg "
+"værdien for at give returkurven mere plads. Normale pile ændres ikke."
+
+#: CFTGramplet.py:1153
+msgid ""
+"Adjust the size of arrowheads independently of the arrow shafts. 1.0 is the "
+"reference size; smaller values reduce it and larger values increase it."
+msgstr ""
+"Justér størrelsen af pilespidser uafhængigt af pileskafterne. 1,0 er "
+"referencestørrelsen; mindre værdier gør dem mindre og større værdier gør dem"
+" større."
+
+#: CFTGramplet.py:1154
+msgid ""
+"Adjust the opacity of the filled marriage and divorce rings. 0 is "
+"transparent and 1 is opaque; outlines remain visible."
+msgstr ""
+"Justér gennemsigtigheden af de udfyldte vielses- og skilsmisseringe. 0 er "
+"gennemsigtig og 1 er uigennemsigtig; omridset forbliver synligt."
+
+#: CFTGramplet.py:1155
+msgid ""
+"Adjust the size of dots marking missing or estimated dates. 1.0 is the "
+"reference size."
+msgstr ""
+"Justér størrelsen af prikker, der markerer manglende eller anslåede datoer. "
+"1,0 er referencestørrelsen."
+
+#: CFTGramplet.py:1156
+msgid ""
+"Without a recorded death event, ages above this threshold are represented as"
+" deceased with an estimated, dotted endpoint. Children without a recorded "
+"death are presumed alive up to this age; beyond it, use the last dated "
+"evidence of life."
+msgstr ""
+"Uden en registreret dødsbegivenhed vises aldre over denne grænse som døde "
+"med et anslået, prikket endepunkt. Børn uden registreret død antages at være"
+" i live op til denne alder; derefter bruges det sidste daterede livstegn."
+
+#: CFTGramplet.py:1158
+msgid ""
+"Controls the vertical time scale of the representation. Auto determines the "
+"scale from the data. Increasing the number of years reduces the height of "
+"individual boxes and helps prevent overlaps between generations."
+msgstr ""
+"Styrer fremstillingens lodrette tidsskala. Auto bestemmer skalaen ud fra "
+"dataene. Flere år mindsker højden af de enkelte bokse og hjælper med at "
+"undgå overlap mellem generationer."
+
+#: CFTGramplet.py:1160
+msgid ""
+"Show the automatic title naming the root couple in the preview and exports. "
+"Hide it to give the tree more vertical space."
+msgstr ""
+"Vis den automatiske titel med rodparrets navne i forhåndsvisning og eksport."
+" Skjul den for at give træet mere lodret plads."
+
+#: CFTGramplet.py:1161
+msgid ""
+"Show the source family tree name and the date the visualization was "
+"generated."
+msgstr ""
+"Vis navnet på kildestamtræet og datoen, hvor visualiseringen blev genereret."
+
+#: CFTGramplet.py:1162
+msgid ""
+"Show the birth and death years inside the individual boxes when available."
+msgstr "Vis fødsels- og dødsår inde i de enkelte bokse, når de findes."
+
+#: CFTGramplet.py:1163
+msgid ""
+"Show individual ages when the available dates permit their calculation."
+msgstr ""
+"Vis de enkelte personers alder, når de tilgængelige datoer gør det muligt at"
+" beregne den."
+
+#: CFTGramplet.py:1164
+msgid ""
+"Show one tick on the outer edge of the individual box for each previous or "
+"subsequent marriage."
+msgstr ""
+"Vis et mærke på den ydre kant af personboksen for hvert tidligere eller "
+"senere ægteskab."
+
+#: CFTGramplet.py:1165
+msgid "Show the click, zoom and pan hint when hovering over a CFT canvas."
+msgstr ""
+"Vis tippet om klik, zoom og panorering, når musen holdes over en CFT-flade."
+
+#: CFTGramplet.py:1166
+msgid "Choose the fill colour for male individuals and their child symbols."
+msgstr "Vælg fyldfarven for mænd og deres barnesymboler."
+
+#: CFTGramplet.py:1167
+msgid "Choose the fill colour for female individuals and their child symbols."
+msgstr "Vælg fyldfarven for kvinder og deres barnesymboler."
+
+#: CFTGramplet.py:1168
+msgid ""
+"Choose the fill colour for individuals and children whose sex is unknown."
+msgstr "Vælg fyldfarven for personer og børn med ukendt køn."
+
+#: CFTGramplet.py:1169
+msgid ""
+"Choose the background colour of the tree and legend, including exports."
+msgstr ""
+"Vælg baggrundsfarven for træet og signaturforklaringen, også ved eksport."
+
+#: CFTGramplet.py:1172
+msgid "Individual labels font size factor"
+msgstr "Skriftstørrelsesfaktor for enkeltetiketter"
+
+#: CFTGramplet.py:1173
+msgid "Title font size factor"
+msgstr "Skriftstørrelsesfaktor for titel"
+
+#: CFTGramplet.py:1174
+msgid "Abbreviate words longer than (characters)"
+msgstr "Forkort ord længere end (tegn)"
+
+#: CFTGramplet.py:1175
+msgid "Line width factor"
+msgstr "Linjebreddefaktor"
+
+#: CFTGramplet.py:1176
+msgid "Short arrow curvature"
+msgstr "Krumning af korte pile"
+
+#: CFTGramplet.py:1177
+msgid "Long arrow curvature"
+msgstr "Krumning af lange pile"
+
+#: CFTGramplet.py:1178
+msgid "Arrow return clearance factor"
+msgstr "Afstandsfaktor for pileretur"
+
+#: CFTGramplet.py:1179
+msgid "Arrowhead size factor"
+msgstr "Størrelsesfaktor for pilespidser"
+
+#: CFTGramplet.py:1180
+msgid "Ring opacity"
+msgstr "Ringenes gennemsigtighed"
+
+#: CFTGramplet.py:1181
+msgid "Missing value dot size factor"
+msgstr "Størrelsesfaktor for prikker ved manglende værdi"
+
+#: CFTGramplet.py:1182
+msgid "Maximum assumed lifespan (years)"
+msgstr "Maksimal antaget levetid (år)"
+
+#: CFTGramplet.py:1198
+msgid "Years per generation box"
+msgstr "År pr. generationsboks"
+
+#: CFTGramplet.py:1201
+msgid "Auto"
+msgstr "Auto"
+
+#: CFTGramplet.py:1214
+msgid "Show title"
+msgstr "Vis titel"
+
+#: CFTGramplet.py:1214
+msgid "Show tree name and generation date"
+msgstr "Vis træets navn og genereringsdato"
+
+#: CFTGramplet.py:1215
+msgid "Show birth and death dates"
+msgstr "Vis fødsels- og dødsdatoer"
+
+#: CFTGramplet.py:1215
+msgid "Show ages"
+msgstr "Vis aldre"
+
+#: CFTGramplet.py:1216
+msgid "Show previous and subsequent marriages"
+msgstr "Vis tidligere og senere ægteskaber"
+
+#: CFTGramplet.py:1217
+msgid "Show interaction hints"
+msgstr "Vis interaktionstips"
+
+#: CFTGramplet.py:1233
+msgid "Male colour"
+msgstr "Farve for mand"
+
+#: CFTGramplet.py:1233
+msgid "Female colour"
+msgstr "Farve for kvinde"
+
+#: CFTGramplet.py:1233
+msgid "Unknown sex colour"
+msgstr "Farve for ukendt køn"
+
+#: CFTGramplet.py:1233
+msgid "Background colour"
+msgstr "Baggrundsfarve"
+
+#: CFTGramplet.py:1244
+msgid "Restore default colours"
+msgstr "Gendan standardfarver"
+
+#: CFTGramplet.py:1245
+msgid "Reset only the four colours. Select OK to apply."
+msgstr "Nulstil kun de fire farver. Vælg OK for at anvende."
+
+#: CFTGramplet.py:1248
+msgid "Choose light colours for contrast with dark labels and lines."
+msgstr "Vælg lyse farver for kontrast til mørke etiketter og linjer."
+
+#: CFTGramplet.py:1286
+msgid "CFT — Legend"
+msgstr "CFT — Signaturforklaring"
+
+#: CFTGramplet.py:1287 CFTGramplet.py:1307
+msgid "Close"
+msgstr "Luk"
+
+#: CFTGramplet.py:1509
+msgid "No active person. Select a person in Gramps."
+msgstr "Ingen aktiv person. Vælg en person i Gramps."
+
+#: CFTGramplet.py:1514
+#, python-brace-format
+msgid "CFT preprocessing error: {error}"
+msgstr "Fejl i CFT-forbehandling: {error}"
+
+#: cft_cairo_renderer.py:944 cft_cairo_renderer.py:1643
+msgid "b."
+msgstr "f."
+
+#: cft_cairo_renderer.py:946 cft_cairo_renderer.py:1644
+msgid "d."
+msgstr "d."
+
+#: cft_cairo_renderer.py:1022
+#, python-brace-format
+msgid "CFT for {husband} and {wife}"
+msgstr "CFT for {husband} og {wife}"
+
+#: cft_cairo_renderer.py:1029
+#, python-brace-format
+msgid "Generated on {date}"
+msgstr "Genereret {date}"
+
+#: cft_cairo_renderer.py:1365
+msgid "Choose a valid image resolution."
+msgstr "Vælg en gyldig billedopløsning."
+
+#: cft_cairo_renderer.py:1367
+msgid "Enter a positive whole-pixel screen width."
+msgstr "Indtast en positiv skærmbredde i hele pixels."
+
+#: cft_cairo_renderer.py:1373
+msgid "Choose positive dimensions and a valid export mode."
+msgstr "Vælg positive mål og en gyldig eksporttilstand."
+
+#: cft_cairo_renderer.py:1389
+msgid "Resolution must be between 72 and 1200 DPI."
+msgstr "Opløsningen skal være mellem 72 og 1200 DPI."
+
+#: cft_cairo_renderer.py:1392
+#, python-brace-format
+msgid "Maximum resolution for this page: {dpi} DPI ({pixels} px per side)."
+msgstr "Maksimal opløsning for denne side: {dpi} DPI ({pixels} px pr. side)."
+
+#: cft_cairo_renderer.py:1396
+#, python-brace-format
+msgid "Choose 100–{pixels} pixels per side."
+msgstr "Vælg 100–{pixels} pixels pr. side."
+
+#: cft_cairo_renderer.py:1408
+msgid "PDF dimensions must be between 1 and 5080 mm."
+msgstr "PDF-mål skal være mellem 1 og 5080 mm."
+
+#: cft_cairo_renderer.py:1416
+msgid "Font size factor must be between 0.5 and 2.0."
+msgstr "Skriftstørrelsesfaktoren skal være mellem 0,5 og 2,0."
+
+#: cft_cairo_renderer.py:1421
+msgid "Unknown file type."
+msgstr "Ukendt filtype."
+
+#: cft_cairo_renderer.py:1423
+msgid "JPEG quality must be between 1 and 100."
+msgstr "JPEG-kvaliteten skal være mellem 1 og 100."
+
+#: cft_cairo_renderer.py:1570
+msgid "JPEG encoding failed."
+msgstr "JPEG-kodning mislykkedes."
+
+#: cft_cairo_renderer.py:1586
+msgid "Without further news"
+msgstr "Uden yderligere nyt"
+
+#: cft_cairo_renderer.py:1587
+msgid "Died in infancy (under 5 years)"
+msgstr "Død som spæd (under 5 år)"
+
+#: cft_cairo_renderer.py:1588
+msgid "Died as a minor (5–17 years)"
+msgstr "Død som mindreårig (5–17 år)"
+
+#: cft_cairo_renderer.py:1589
+msgid "Alive or died with no recorded descendants"
+msgstr "I live eller død uden registrerede efterkommere"
+
+#: cft_cairo_renderer.py:1590
+msgid "With partner but no recorded descendants"
+msgstr "Med partner, men uden registrerede efterkommere"
+
+#: cft_cairo_renderer.py:1591
+msgid "With recorded descendants"
+msgstr "Med registrerede efterkommere"
+
+#: cft_cairo_renderer.py:1592
+msgid "Direct ancestor (arrow to the next couple)"
+msgstr "Direkte ane (pil til det næste par)"
+
+#: cft_cairo_renderer.py:1628
+msgid "Contextual Family Trees — Legend"
+msgstr "Kontekstuelle stamtræer — Signaturforklaring"
+
+#: cft_cairo_renderer.py:1640
+msgid "Husband"
+msgstr "Mand"
+
+#: cft_cairo_renderer.py:1641
+msgid "Wife"
+msgstr "Hustru"
+
+#: cft_cairo_renderer.py:1655
+msgid "Marriage recorded"
+msgstr "Vielse registreret"
+
+#: cft_cairo_renderer.py:1657
+msgid "Marriage date known"
+msgstr "Vielsesdato kendt"
+
+#: cft_cairo_renderer.py:1659
+msgid "Divorce date known"
+msgstr "Skilsmissedato kendt"
+
+#: cft_cairo_renderer.py:1661
+msgid "Divorce recorded"
+msgstr "Skilsmisse registreret"
+
+#: cft_cairo_renderer.py:1663
+msgid "Missing value"
+msgstr "Manglende værdi"
+
+#: cft_cairo_renderer.py:1667
+msgid "Previous marriage"
+msgstr "Tidligere ægteskab"
+
+#: cft_cairo_renderer.py:1667
+msgid "Subsequent marriage"
+msgstr "Senere ægteskab"
+
+#: cft_cairo_renderer.py:1676
+msgid "Male"
+msgstr "Mand"
+
+#: cft_cairo_renderer.py:1676
+msgid "Female"
+msgstr "Kvinde"
+
+#: cft_cairo_renderer.py:1677
+msgid "Unknown sex"
+msgstr "Ukendt køn"
+
+#: cft_cairo_renderer.py:1680
+msgid "Children"
+msgstr "Børn"
+
+#: cft_cairo_renderer.py:1694
+msgid "Dotted endpoint: missing date estimated for drawing."
+msgstr "Prikket endepunkt: manglende dato anslået til tegningen."
+
+#: cft_cairo_renderer.py:1695
+msgid "Date prefixes: ~ estimated, < before, > after, ? unknown."
+msgstr "Datopræfikser: ~ anslået, < før, > efter, ? ukendt."
+
+#: cft_cairo_renderer.py:1696
+msgid ""
+"Dashed empty box: insufficient dates; one edge tick per other marriage."
+msgstr ""
+"Stiplet tom boks: utilstrækkelige datoer; ét kantmærke pr. andet ægteskab."
+
+#: cft_person_details.py:71
+msgid "Unknown partner"
+msgstr "Ukendt partner"
