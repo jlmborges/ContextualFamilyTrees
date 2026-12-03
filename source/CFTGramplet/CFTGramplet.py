@@ -21,11 +21,20 @@ Coordinates the Gramps selection, read-only scene construction, viewport
 interaction, settings, details and export dialogs. Drawing and genealogical
 computations live in separate modules.
 """
-from gramps.gen.plug import Gramplet
+import os
+import logging
+from time import perf_counter
+
+# Developer-only instrumentation. Normal use must not measure or log performance.
+# Set CFT_PERFORMANCE=1 before starting Gramps to re-enable it.
+PERFORMANCE_DIAGNOSTICS = os.environ.get("CFT_PERFORMANCE", "0") == "1"
+_module_started = perf_counter() if PERFORMANCE_DIAGNOSTICS else None
+
+from gramps.gen.plug import Gramplet, PluginRegister
 from gramps.gen.config import config
 from gramps.gui.dialog import ErrorDialog, WarningDialog
+from gramps.gui.display import display_url
 from gramps.gen.errors import WindowActiveError
-from gramps.gen.display.name import displayer as name_displayer
 from gramps.gen.const import GRAMPS_LOCALE as glocale
 try:
     _trans = glocale.get_addon_translator(__file__)
@@ -33,9 +42,9 @@ except ValueError:
     _trans = glocale.translation
 _ = _trans.gettext
 from datetime import date
-import os
 import re
 import sys
+import unicodedata
 from gi.repository import Gtk, GLib, Gdk
 try:
     from gi.repository import Pango, PangoCairo
@@ -46,16 +55,21 @@ except (ImportError, ValueError):
 _plugin_dir = os.path.dirname(__file__)
 if _plugin_dir not in sys.path:
     sys.path.insert(0, _plugin_dir)
-from cft_help import load_help, help_blocks
 from cft_viewport import Viewport
 from cft_preferences import PREFERENCES, MIN_GENERATIONS, MAX_GENERATIONS
 from cft_preprocessing import compute, marriage_date_key
-from cft_gramps_adapter import SNAPSHOTS
-from cft_person_details import details, has_complete_couple
+from cft_gramps_adapter import (SNAPSHOTS, ReadMetrics, MeasuredDatabase,
+                                diagnostic_print, flush_diagnostics, PROFILE_SNAPSHOT, ScopedReader)
+from cft_person_details import details
 from cft_cairo_renderer import (paint, hit_person, layout_for, visual_options, DEFAULT_OPTIONS,
-                                paint_legend, export_file, export_options, validate_export, ASPECT,
-                                PAPER_PRESETS, PAPER_LABELS, SCREEN_PRESETS, DEFAULT_EXPORT, page_dimensions, export_name_suffix, max_dpi, MAX_SIDE,
-                                PAPER_DOI_URL, GRAMPS_COLOR_KEYS)
+                                paint_legend, export_file, export_options, validate_export, ASPECT, display_name,
+                                PAPER_PRESETS, PAPER_LABELS, DEFAULT_EXPORT, page_dimensions, export_name_suffix, max_dpi, MAX_SIDE,
+                                MIN_DPI, MAX_DPI, LARGE_IMAGE_PIXELS, custom_unit_scale,
+                                PAPER_DOI_URL, GRAMPS_COLOR_KEYS,
+                                installed_font_families, resolve_font_family)
+
+if PERFORMANCE_DIAGNOSTICS:
+    diagnostic_print(f"[CFT startup] profile={int(PROFILE_SNAPSHOT)}; module_imports={(perf_counter() - _module_started) * 1000:.3f} ms", flush=True)
 
 
 
@@ -292,11 +306,6 @@ class ZoomControls:
             cr.restore()
 
 
-# Display labels for the saved screen preset keys.
-_SCREEN_LABELS = {'Standard': _('Standard'), 'High': _('High'),
-                  'Very high': _('Very high'), 'Ultra high': _('Ultra high')}
-
-
 # Gramps lifecycle, scene management and application dialogs.
 class CFTGramplet(Gramplet):
     HEADER = "Contextual Family Trees — v0.9.0"
@@ -306,6 +315,14 @@ class CFTGramplet(Gramplet):
 
     def init(self):
         """Initialize preferences, navigation state and the GTK panel."""
+        self._startup = None
+        if PERFORMANCE_DIAGNOSTICS:
+            self._startup = dict(start=perf_counter(), init=0.0, main_calls=0,
+                                 main=0.0, layout=0.0, paint=0.0, first_main=None,
+                                 first_ready_main=None, empty_main_calls=0,
+                                 count_time=0.0)
+        self._diagnostic_db = None
+        self._preview_perf = None
         self._read_preferences(PREFERENCES.snapshot())
         self.cft_results = {}
         self._building = False
@@ -313,9 +330,9 @@ class CFTGramplet(Gramplet):
         self._timer = None
         self._scene = None
         self._pending_record_view = None
-        self._open_windows = {}  # window -> (zoom controller, Save button, status label)
+        self._open_windows = {}  # window -> (zoom controller, canvas, status label)
         self._refresh_idle = None
-        self._empty_message = _("Select a person with a complete root couple.")
+        self._empty_message = _("Select a person in Gramps.")
         self.root_combo = Gtk.ComboBoxText()
         self.root_combo.connect("changed", self.root_changed)
         self.draw_button = Gtk.Button(label=_("Open window"))
@@ -337,12 +354,12 @@ class CFTGramplet(Gramplet):
         legend_button = Gtk.Button(label=_("Legend"))
         legend_button.connect("clicked", self.show_legend)
         extra_controls.pack_start(settings_button, True, True, 0)
-        extra_controls.pack_start(legend_button, True, True, 0)
         extra_controls.pack_start(self.save_button, True, True, 0)
+        extra_controls.pack_start(legend_button, True, True, 0)
         help_button = Gtk.Button(label=_("Help"))
         help_button.connect("clicked", self.show_help)
         extra_controls.pack_start(help_button, True, True, 0)
-        self.preview_status = Gtk.Label(label=_("Select a person with a partner."))
+        self.preview_status = Gtk.Label(label=_("Select a person in Gramps."))
         self.preview_status.set_no_show_all(True)
         self.preview_status.set_line_wrap(True)
         self.preview_status.set_xalign(0)
@@ -375,6 +392,33 @@ class CFTGramplet(Gramplet):
         self._color_signals = [config.connect(key, self._gramps_colors_changed)
                                for key in ('colors.scheme', *GRAMPS_COLOR_KEYS.values())]
         self._no_database_signal = self.dbstate.connect("no-database", self._clear_snapshot)
+        if self._startup is not None:
+            self._startup["init"] = perf_counter() - self._startup["start"]
+            diagnostic_print(f"[CFT startup {id(self):x}] init={self._startup['init'] * 1000:.3f} ms", flush=True)
+
+    def _report_startup(self, outcome):
+        """Report once per instance, after drawing or destruction (not an empty update)."""
+        startup = self._startup
+        if startup is None:
+            return
+        total = perf_counter() - startup["start"]
+        self._startup = None
+        first = startup["first_main"]
+        first_label = f"{first * 1000:.3f}" if first is not None else "n/a"
+        ready = startup["first_ready_main"]
+        ready_label = f"{ready * 1000:.3f}" if ready is not None else "n/a"
+        other = total - sum(startup[k] for k in ("init", "main", "layout", "paint"))
+        diagnostic_print(f"[CFT startup {id(self):x}] outcome={outcome}; "
+              f"ancestors={self.generations}; scenes={len(self.cft_results)}; "
+              f"total={total * 1000:.3f} ms; init={startup['init'] * 1000:.3f} ms; "
+              f"first_main_at={first_label} ms; first_ready_main_at={ready_label} ms; "
+              f"main_calls={startup['main_calls']}; empty_main_calls={startup['empty_main_calls']}; "
+              f"main={startup['main'] * 1000:.3f} ms; "
+              f"db_count_within_main={startup['count_time'] * 1000:.3f} ms; "
+              f"layout_check={startup['layout'] * 1000:.3f} ms; "
+              f"paint_including_layout={startup['paint'] * 1000:.3f} ms; "
+              f"other_wait={other * 1000:.3f} ms", flush=True)
+        flush_diagnostics()
 
     @staticmethod
     def _paper_footer():
@@ -482,6 +526,7 @@ class CFTGramplet(Gramplet):
 
     def _destroyed(self, *_args):
         self._disposed = True
+        self._report_startup("destroyed_before_draw")
         PREFERENCES.unsubscribe(self)
         for signal in self._color_signals:
             config.disconnect(signal)
@@ -500,6 +545,7 @@ class CFTGramplet(Gramplet):
             GLib.source_remove(self._timer)
             self._timer = None
         self._scene = None
+        self._preview_perf = None
         if not self._disposed:
             self.save_button.set_sensitive(False)
             self.preview_zoom.set_active(False)
@@ -508,16 +554,32 @@ class CFTGramplet(Gramplet):
 
     def paint_preview(self, widget, cr):
         if self._scene is not None:
+            startup = self._startup
+            preview_perf = self._preview_perf
+            started = perf_counter() if startup is not None or preview_perf is not None else None
+            outcome = "first_draw"
             try:
                 self.preview_zoom.paint(cr, self._scene, self.visual)
             except Exception as exc:
+                outcome = "draw_failed"
                 self._show_preview_status(_("CFT drawing failed: {error}").format(error=f"{type(exc).__name__}: {exc}"))
                 self.save_button.set_sensitive(False)
-        return False
-
-    def _paint_scene(self, widget, cr, scene, options=None):
-        paint(cr, widget.get_allocated_width(), widget.get_allocated_height(),
-              scene, _PANGO, self.visual if options is None else options)
+            finally:
+                if started is not None:
+                    elapsed = perf_counter() - started
+                    if preview_perf is not None:
+                        self._preview_perf = None
+                        diagnostic_print(f"[CFT preview] outcome={outcome}; ancestors={self.generations}; "
+                              f"wait_to_layout={preview_perf['wait'] * 1000:.3f} ms; "
+                              f"layout_check={preview_perf['layout'] * 1000:.3f} ms; "
+                              f"paint_including_layout={elapsed * 1000:.3f} ms; "
+                              f"schedule_to_draw={(perf_counter() - preview_perf['start']) * 1000:.3f} ms",
+                              flush=True)
+                    if startup is not None:
+                        startup["paint"] += elapsed
+                        self._report_startup(outcome)
+                    elif preview_perf is not None:
+                        flush_diagnostics()
         return False
 
     def schedule_preview(self):
@@ -530,6 +592,8 @@ class CFTGramplet(Gramplet):
             self._pending_record_view = None
             self._show_preview_status(self._empty_message)
             return
+        if PERFORMANCE_DIAGNOSTICS:
+            self._preview_perf = dict(start=perf_counter(), wait=0.0, layout=0.0)
         self._show_preview_status(_("Preparing {cft_id}…").format(cft_id=fid))
         self._timer = GLib.timeout_add(120, self._start_preview)
 
@@ -542,11 +606,32 @@ class CFTGramplet(Gramplet):
         scene = self.cft_results.get(fid)
         if scene is None:
             return False
+        startup = self._startup
+        preview_perf = self._preview_perf
+        started = perf_counter() if startup is not None or preview_perf is not None else None
+        if preview_perf is not None:
+            preview_perf['wait'] = started - preview_perf['start']
         try:
-            layout_for(scene['couples'], scene['visible_generations'], self.visual)
+            layout_for(scene['couples'], scene['visible_generations'], self.visual, scene.get('reference_year'))
         except Exception as exc:
+            if started is not None:
+                elapsed = perf_counter() - started
+                if preview_perf is not None:
+                    self._preview_perf = None
+                    diagnostic_print(f"[CFT preview] outcome=layout_failed; layout_check={elapsed * 1000:.3f} ms", flush=True)
+                if startup is not None:
+                    startup["layout"] += elapsed
+                    self._report_startup("layout_failed")
+                elif preview_perf is not None:
+                    flush_diagnostics()
             self._show_preview_status(_("CFT drawing failed: {error}").format(error=exc))
             return False
+        if started is not None:
+            elapsed = perf_counter() - started
+            if preview_perf is not None:
+                preview_perf['layout'] = elapsed
+            if startup is not None:
+                startup["layout"] += elapsed
         self._scene = scene
         self.preview_status.hide()
         self.save_button.set_sensitive(True)
@@ -566,12 +651,11 @@ class CFTGramplet(Gramplet):
     def _sync_open_windows(self):
         """Refresh detached views from the current scene; never keep old hit targets."""
         fid = self.root_combo.get_active_id() if self._scene is not None else None
-        for window, (zoom, save, status) in list(self._open_windows.items()):
+        for window, (zoom, _canvas, status) in list(self._open_windows.items()):
             zoom.cancel_interaction()
             zoom.hit_regions = []
             # Unlike the sidebar, preserve each detached viewport's own zoom/pan.
             zoom.active = self._scene is not None
-            save.set_sensitive(zoom.active)
             window.set_title(_("Contextual Family Tree — {cft_id}").format(cft_id=fid) if fid else _("Contextual Family Tree"))
             if zoom.active:
                 status.hide()
@@ -584,7 +668,12 @@ class CFTGramplet(Gramplet):
         """Open a live view of this instance, with independent zoom and pan."""
         if self._scene is None:
             return
-        window = Gtk.Window(title=_("Contextual Family Tree"))
+        window = Gtk.Window(type=Gtk.WindowType.TOPLEVEL,
+                            title=_("Contextual Family Tree"))
+        window.set_type_hint(Gdk.WindowTypeHint.NORMAL)
+        window.set_decorated(True)
+        window.set_resizable(True)
+        window.set_deletable(True)
         window.set_default_size(1100, 720)
         canvas = Gtk.DrawingArea()
         zoom = ZoomControls(canvas, on_person=lambda controller, pid, x, y:
@@ -602,27 +691,31 @@ class CFTGramplet(Gramplet):
             return False
         canvas.connect("draw", draw)
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        save = Gtk.Button(label=_("Save As…"))
-        def save_current(*_args):
-            if self._scene is not None:
-                self._save_scene_file(self._scene, self.visual.copy(),
-                                      self.root_combo.get_active_id(), window)
-        save.connect("clicked", save_current)
         status = Gtk.Label()
         status.set_no_show_all(True)
         status.set_line_wrap(True)
-        panel.pack_start(save, False, False, 0)
         panel.pack_start(status, False, False, 0)
         panel.pack_start(zoom.toolbar, False, False, 0)
         panel.pack_start(canvas, True, True, 0)
         panel.pack_start(self._paper_footer(), False, False, 0)
         window.add(panel)
-        self._open_windows[window] = (zoom, save, status)
+        self._open_windows[window] = (zoom, canvas, status)
         window.connect("destroy", lambda win: self._open_windows.pop(win, None))
+        # Request native window controls explicitly, before mapping the window.
+        # In GTK's Quartz backend MAXIMIZE also enables the resizable style.
+        window.realize()
+        native = window.get_window()
+        if native is not None:
+            native.set_decorations(Gdk.WMDecoration.BORDER | Gdk.WMDecoration.RESIZEH |
+                                   Gdk.WMDecoration.TITLE | Gdk.WMDecoration.MENU |
+                                   Gdk.WMDecoration.MINIMIZE | Gdk.WMDecoration.MAXIMIZE)
+            native.set_functions(Gdk.WMFunction.RESIZE | Gdk.WMFunction.MOVE |
+                                 Gdk.WMFunction.MINIMIZE | Gdk.WMFunction.MAXIMIZE |
+                                 Gdk.WMFunction.CLOSE)
         window.show_all()
         self._sync_open_windows()
 
-    # Contextual detail and one-step navigation.
+    # Contextual details and navigation through the Gramps active person.
     def show_person(self, zoom, scene, pid, x, y):
         """Inspect a glyph without changing the active person or the viewport."""
         if not scene or scene.get('database') is not self.dbstate.db:
@@ -695,12 +788,13 @@ class CFTGramplet(Gramplet):
             self.edit_person(db, handle, parent)
         edit.connect('clicked', edit_selected)
         outer.pack_start(edit, False, False, 0)
-        if has_complete_couple(db, handle) and handle != self.get_active("Person"):
+        if handle != self.get_active("Person"):
             button = Gtk.Button(label=_("Set as CFT root"))
             button.set_tooltip_text(_("Show the CFT for this person and select them in Gramps"))
             def activate(*_args):
+                parent = zoom.canvas.get_toplevel()
                 zoom.close_popover()
-                self.navigate_person(db, handle)
+                self.navigate_person(db, handle, parent)
             button.connect('clicked', activate)
             outer.pack_start(button, False, False, 0)
         popover.add(outer)
@@ -735,12 +829,24 @@ class CFTGramplet(Gramplet):
             return
         handle = scene.get('person_handles', {}).get(pid)
         if handle and db.has_person_handle(handle):
-            self.navigate_person(db, handle)
+            self.navigate_person(db, handle, zoom.canvas.get_toplevel())
 
-    def navigate_person(self, db, handle):
-        """Select the person through Gramps, which manages navigation history."""
-        if (db is not self.dbstate.db or not db.is_open()
-                or handle == self.get_active("Person") or not has_complete_couple(db, handle)):
+    @staticmethod
+    def _can_navigate(db, handle):
+        if not db.has_person_handle(handle):
+            return False
+        roots, _ = ScopedReader(db).root_families(db.get_person_from_handle(handle))
+        return bool(roots)
+
+    def navigate_person(self, db, handle, parent=None):
+        """Navigate only if a root is available; otherwise preserve the current view."""
+        if (self._disposed or db is not self.dbstate.db or not db.is_open()
+                or not db.has_person_handle(handle) or handle == self.get_active("Person")):
+            return
+        if not self._can_navigate(db, handle):
+            WarningDialog("CFT", GLib.markup_escape_text(
+                _("Unable to draw a CFT: no partner or parental couple recorded.")),
+                parent=parent if isinstance(parent, Gtk.Window) else None)
             return
         self._pending_record_view = None
         self.set_active("Person", handle)
@@ -750,19 +856,42 @@ class CFTGramplet(Gramplet):
         if self._scene is None:
             return
         parent = self.preview.get_toplevel()
-        self._save_scene_file(self._scene, self.visual.copy(),
-                             self.root_combo.get_active_id(), parent)
+        self._save_scene_file(self._scene, self.visual.copy(), parent)
 
-    def _save_scene_file(self, scene, visual, fid, parent):
+    @staticmethod
+    def _export_stem(scene):
+        """Tree name, short focus/root names and visible generation count."""
+        def safe(value):
+            # Strip accents and cedillas without discarding other scripts.
+            value = unicodedata.normalize('NFD', str(value or ''))
+            value = ''.join(ch for ch in value if not unicodedata.combining(ch))
+            value = re.sub(r'[^\w-]+', '_', value, flags=re.UNICODE).strip('_')
+            # Keep each component short, including on byte-limited file systems.
+            value = value.encode('utf-8')[:55].decode('utf-8', errors='ignore').rstrip('_')
+            return value or 'unknown'
+
+        row = scene['couples'][0]
+        def short_name(name, parts):
+            if parts and len(parts) >= 3 and not parts[2]:
+                parts = parts[:2]
+            # Reuse the renderer's first-given/last-surname selection, without
+            # the length-based abbreviations used inside graphical boxes.
+            words = display_name(name, sys.maxsize, parts)
+            return safe(' '.join(word for word in words if word))
+
+        if row.get('focus_child_id'):
+            names = (short_name(row.get('focus_child_name'), row.get('focus_child_name_parts')),)
+        else:
+            names = tuple(short_name(row.get('nome_' + side), row.get('name_parts_' + side))
+                          for side in ('h', 'm'))
+        # G counts visible generations (root included), as before.
+        return '_'.join((safe(scene.get('tree_name')), *names, f"G{scene['visible_generations']}"))
+
+    def _save_scene_file(self, scene, visual, parent):
         """Save the selected scene, including its current visual settings."""
         if not isinstance(parent, Gtk.Window):
             parent = None
-        row = scene['couples'][0]
-        def safe(value):
-            value = re.sub(r'[^\w-]+', '_', str(value or ''), flags=re.UNICODE).strip('_')
-            return value[:55] or 'unknown'
-        # G counts visible generations (root included), matching standalone CFT.
-        stem = f"{safe(fid)}_{safe(row.get('nome_h'))}_{safe(row.get('nome_m'))}_G{scene['visible_generations']}"
+        stem = self._export_stem(scene)
         choice = self._choose_export_settings(parent, stem)
         if choice is None:
             return
@@ -826,7 +955,7 @@ class CFTGramplet(Gramplet):
         dlg.get_content_area().pack_start(grid, True, True, 0)
         filename = Gtk.Entry()
         filename.set_hexpand(True)
-        filename.set_width_chars(44)
+        filename.set_width_chars(54)
         # The first valid refresh sets the automatic name.
         automatic_name = ['']
         def combo(items):
@@ -842,23 +971,17 @@ class CFTGramplet(Gramplet):
         file_type = combo([('png', _('PNG image')), ('pdf', _('PDF (vector)')), ('jpg', _('JPEG image'))])
         mode = combo([('paper', _('Paper (print)')), ('screen', _('Screen (16:9)')), ('custom', _('Custom'))])
         paper = combo([(key, PAPER_LABELS[key]) for key in PAPER_PRESETS])
-        screen = combo([(key, _SCREEN_LABELS.get(key, key)) for key in SCREEN_PRESETS] + [('custom', _('Custom'))])
-        screen_width = spin(178, MAX_SIDE, 1)
-        screen_height = Gtk.Label()
-        screen_height.set_xalign(0)
         unit = combo([('mm', _('Millimeters (mm)')), ('px', _('Pixels (px)'))])
         width = spin(1, MAX_SIDE, 1, 1)
         height = spin(1, MAX_SIDE, 1, 1)
-        dpi = spin(72, 1200, 1)
-        dpi.set_increments(1, 25)
+        dpi = spin(MIN_DPI, MAX_DPI, 50)
+        dpi.set_increments(50, 100)
         quality = spin(1, 100, 1)
         font = spin(.5, 2., .1, 1)
         rows = {}
         for i, (key, label, widget) in enumerate([
             ('name', _('File name'), filename), ('type', _('File format'), file_type),
             ('mode', _('Export for'), mode), ('paper', _('Paper size'), paper),
-            ('screen', _('Image resolution'), screen),
-            ('screen_width', _('Width (px)'), screen_width), ('screen_height', _('Height (px)'), screen_height),
             ('unit', _('Units'), unit), ('width', _('Width'), width), ('height', _('Height'), height),
             ('dpi', _('Resolution (DPI)'), dpi), ('quality', _('JPEG quality'), quality),
             ('font', _('Export font size factor'), font)]):
@@ -892,11 +1015,9 @@ class CFTGramplet(Gramplet):
         def values():
             is_custom = mode.get_active_id() == 'custom'
             pixels = unit.get_active_id() == 'px'
-            physical = mode.get_active_id() == 'paper' or (is_custom and not pixels)
+            physical = mode.get_active_id() in ('paper', 'screen') or (is_custom and not pixels)
             raster = file_type.get_active_id() != 'pdf'
             return {'mode': mode.get_active_id(), 'paper': paper.get_active_id(),
-                    'screen': screen.get_active_id(),
-                    'screen_width': (parsed(screen_width, True) if mode.get_active_id() == 'screen' and screen.get_active_id() == 'custom' else SCREEN_PRESETS.get(screen.get_active_id(), (screen_width.get_value_as_int(), 0))[0]),
                     'unit': unit.get_active_id(),
                     'width': parsed(width, pixels) if is_custom else width.get_value(),
                     'height': parsed(height, pixels) if is_custom else height.get_value(),
@@ -916,8 +1037,6 @@ class CFTGramplet(Gramplet):
                 if filename.get_text() == automatic_name[0]:
                     filename.set_text(suggested)
                 automatic_name[0] = suggested
-                if data['mode'] == 'screen':
-                    screen_height.set_text(f'{h:,} (16:9)')
                 if data['file_type'] == 'pdf':
                     message = _('Vector PDF | {width:.1f} × {height:.1f} mm').format(width=dims[0]*25.4/72, height=dims[1]*25.4/72)
                     if u == 'px':
@@ -927,10 +1046,14 @@ class CFTGramplet(Gramplet):
                 else:
                     x, y, d = dims
                     message = _('Output: {width:,} × {height:,} px ({megapixels:.1f} MP)').format(width=x, height=y, megapixels=x*y/1e6)
-                    if u == 'mm':
+                    if data['mode'] == 'screen':
+                        message += _(' | {dpi} DPI').format(dpi=d)
+                    elif u == 'mm':
                         message += _(' | {dpi} DPI\nPrint: {width:g} × {height:g} mm | Max. DPI: {max_dpi}').format(dpi=d, width=w, height=h, max_dpi=max_dpi(w,h))
                     else:
                         message += _('\nExact pixel dimensions; DPI does not affect the image.')
+                    if x * y >= LARGE_IMAGE_PIXELS:
+                        message += _('\nWarning: large image; export may require substantial memory.')
                 preview.set_text(message)
                 dlg.set_response_sensitive(Gtk.ResponseType.OK, True)
             except (ValueError, TypeError, OverflowError, KeyError) as exc:
@@ -955,19 +1078,16 @@ class CFTGramplet(Gramplet):
                     old = previous_unit[0]
                     w, h = width.get_value(), height.get_value()
                     if old is not None:
-                        scale = dpi.get_value() / 25.4
-                        w, h = (w * scale, h * scale) if units == 'px' else(w / scale, h / scale)
+                        scale = custom_unit_scale(kind, dpi.get_value())
+                        w, h = (w * scale, h * scale) if units == 'px' else (w / scale, h / scale)
                     for widget, value in ((width, w), (height, h)):
                         widget.set_digits(0 if units == 'px' else 1)
                         widget.set_value(round(value) if units == 'px' else value)
                     previous_unit[0] = units
                 show_row('paper', selected == 'paper')
-                show_row('screen', selected == 'screen')
-                for key in ('screen_width', 'screen_height'):
-                    show_row(key, selected == 'screen' and screen.get_active_id() == 'custom')
                 for key in ('unit', 'width', 'height'):
                     show_row(key, selected == 'custom')
-                physical = selected == 'paper' or (selected == 'custom' and units == 'mm')
+                physical = selected in ('paper', 'screen') or (selected == 'custom' and units == 'mm')
                 show_row('dpi', physical and kind != 'pdf')
                 show_row('quality', kind == 'jpg')
                 rows['width'][0].set_text(_('Width ({units})').format(units=units))
@@ -978,34 +1098,16 @@ class CFTGramplet(Gramplet):
         def load(data):
             busy[0] = True
             try:
-                for key, widget in [('file_type', file_type), ('mode', mode), ('paper', paper), ('screen', screen), ('unit', unit)]:
+                for key, widget in [('file_type', file_type), ('mode', mode), ('paper', paper), ('unit', unit)]:
                     widget.set_active_id(data[key])
                 previous_unit[0] = data['unit']
                 for widget in (width, height):
                     widget.set_digits(0 if data['unit'] == 'px' else 1)
-                for key, widget in [('width', width), ('height', height), ('dpi', dpi), ('jpeg_quality', quality), ('font_factor', font), ('screen_width', screen_width)]:
+                for key, widget in [('width', width), ('height', height), ('dpi', dpi), ('jpeg_quality', quality), ('font_factor', font)]:
                     widget.set_value(data[key])
             finally:
                 busy[0] = False
             sync()
-        def screen_preset_changed(*_args):
-            if busy[0]:
-                return
-            busy[0] = True
-            try:
-                key = screen.get_active_id()
-                if key in SCREEN_PRESETS:
-                    screen_width.set_value(SCREEN_PRESETS[key][0])
-            finally:
-                busy[0] = False
-            sync()
-        def screen_width_changed(*_args):
-            # Custom remains selected even when the entered width matches a preset.
-            if not busy[0]:
-                refresh()
-        screen.connect('changed', screen_preset_changed)
-        screen_width.connect('changed', screen_width_changed)
-        screen_width.connect('value-changed', screen_width_changed)
         for widget in (mode, paper, unit, file_type):
             widget.connect('changed', sync)
         for widget in (width, height, dpi, quality, font):
@@ -1141,9 +1243,9 @@ class CFTGramplet(Gramplet):
             'name_length': (_('Longer words are abbreviated to four characters followed by a dot. '
                             'In generations 0 and 1, full words may be retained when space permits.')),
             'line_factor': _('Adjust the thickness of box outlines, date lines and arrow shafts. 1.0 is the default; known date lines retain a minimum visible thickness.'),
-            'arrow_curvature': _('Adjust the curvature of short connecting arrows. 1.0 is the new reference curvature (equivalent to the former 1.4). Larger values generally produce more curved connectors.'),
+            'arrow_curvature': _('Adjust the curvature of short connecting arrows. 1.0 is the reference curvature. Larger values generally produce more curved connectors.'),
             # xgettext:no-python-format
-            'long_arrow_curvature': _('Adjust the curvature of long connecting arrows (horizontal span at least 18% of the normalized tree width), including many pedigree-collapse links. 1.0 is the new reference curvature (equivalent to the former 1.4).'),
+            'long_arrow_curvature': _('Adjust the curvature of long connecting arrows (horizontal span at least 18% of the normalized tree width), including many pedigree-collapse links. 1.0 is the reference curvature.'),
             'arrow_return_clearance': (_('Controls the lateral clearance of arrows that curve back to reach the target box. '
                                        'Increase to give the return curve more room. Normal arrows are unchanged.')),
             'arrowhead_factor': _('Adjust the size of arrowheads independently of the arrow shafts. 1.0 is the reference size; smaller values reduce it and larger values increase it.'),
@@ -1153,7 +1255,7 @@ class CFTGramplet(Gramplet):
                         'Children without a recorded death are presumed alive up to this age; beyond it, use the last dated evidence of life.')),
             'couple_time_span': (_('Controls the vertical time scale of the representation. Auto determines the scale from the data. '
                                  'Increasing the number of years reduces the height of individual boxes and helps prevent overlaps between generations.')),
-            'show_title': _('Show the automatic title naming the root couple in the preview and exports. Hide it to give the tree more vertical space.'),
+            'show_title': _('Show the automatic title naming the selected person and their partner, if any, in the preview and exports. Hide it to give the tree more vertical space.'),
             'show_footer': _('Show the source family tree name and the date the visualization was generated.'),
             'show_dates': _('Show the birth and death years inside the individual boxes when available.'),
             'show_ages': _('Show individual ages when the available dates permit their calculation.'),
@@ -1167,7 +1269,7 @@ class CFTGramplet(Gramplet):
             ('line_factor', _('Line width factor'), .5, 3., .1, 1),
             ('arrow_curvature', _('Short arrow curvature'), 0., 2.5, .1, 1),
             ('long_arrow_curvature', _('Long arrow curvature'), 0., 2.5, .1, 1),
-            ('arrow_return_clearance', _('Arrow return clearance factor'), .5, 2.5, .1, 1),
+            ('arrow_return_clearance', _('Arrow return clearance factor'), 0., 2.5, .1, 1),
             ('arrowhead_factor', _('Arrowhead size factor'), .3, 2., .1, 2),
             ('ring_alpha', _('Ring opacity'), 0., 1., .05, 2),
             ('missing_dot_factor', _('Missing date dot size factor'), .25, 2., .05, 2),
@@ -1190,6 +1292,8 @@ class CFTGramplet(Gramplet):
         span_label = Gtk.Label(label=_('Years per generation box'))
         span_label.set_xalign(0)
         span = Gtk.ComboBoxText()
+        # Avoid a tall single-column popup on small displays (notably Windows).
+        span.set_wrap_width(4)
         span.append('auto', _('Auto'))
         # Include a previously saved off-step integer, if any.
         years = sorted(set(range(100, 251, 5)) | {self.visual['couple_time_span']})
@@ -1202,11 +1306,113 @@ class CFTGramplet(Gramplet):
         geometry_grid.attach(span_label, 0, 8, 1, 1)
         geometry_grid.attach(span, 1, 8, 1, 1)
 
+        # Native GTK font chooser: select only the family; keep CFT sizes separate.
+        font_label = Gtk.Label(label=_('Font family'))
+        font_label.set_xalign(0)
+        font_label.set_valign(Gtk.Align.START)
+        families = installed_font_families(_PANGO)
+        automatic = resolve_font_family(pango=_PANGO, families=families)
+        auto_label = _('Gramps default')
+        if automatic in families:
+            auto_label += ' (' + automatic + ')'
+        chosen_family = self.visual['font_family']
+        font_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        use_default = Gtk.CheckButton(label=auto_label)
+        font_button = Gtk.Button()
+        font_button.set_hexpand(True)
+
+        def refresh_font(*_args):
+            label = chosen_family or automatic
+            if chosen_family and chosen_family not in families:
+                label += ' (' + _('Unavailable') + ')'
+            font_button.set_label(automatic if use_default.get_active() else label)
+            font_button.set_sensitive(not use_default.get_active())
+
+        def choose_font(*_args):
+            nonlocal chosen_family
+            chooser = Gtk.Dialog(title=_('Font family'), transient_for=dlg, modal=True)
+            chooser.add_button(_('_Cancel'), Gtk.ResponseType.CANCEL)
+            chooser.add_button(_('Select'), Gtk.ResponseType.OK)
+            chooser.set_default_size(420, 520)
+            chooser.set_resizable(True)
+            area = chooser.get_content_area()
+            area.set_spacing(6)
+            area.set_border_width(12)
+            search = Gtk.SearchEntry()
+            search.set_placeholder_text(_('Search'))
+            area.pack_start(search, False, False, 0)
+            store = Gtk.ListStore(str)
+            for family in families:
+                store.append([family])
+            filtered = store.filter_new()
+            def visible(model, treeiter, _data=None):
+                query = search.get_text().strip().lower()
+                return not query or query in model[treeiter][0].lower()
+            filtered.set_visible_func(visible)
+            tree = Gtk.TreeView(model=filtered, headers_visible=False, enable_search=False)
+            tree.get_selection().set_mode(Gtk.SelectionMode.SINGLE)
+            renderer = Gtk.CellRendererText()
+            renderer.set_property('ellipsize', 3)
+            column = Gtk.TreeViewColumn(_('Font family'), renderer, text=0)
+            tree.append_column(column)
+            tree.connect('row-activated', lambda *_args: chooser.response(Gtk.ResponseType.OK))
+            scrolled = Gtk.ScrolledWindow()
+            scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+            scrolled.set_shadow_type(Gtk.ShadowType.IN)
+            scrolled.add(tree)
+            area.pack_start(scrolled, True, True, 0)
+
+            def select_family(name):
+                sel = tree.get_selection()
+                filt = filtered.get_iter_first()
+                first = None
+                while filt is not None:
+                    if first is None:
+                        first = filt
+                    if filtered[filt][0] == name:
+                        path = filtered.get_path(filt)
+                        sel.select_path(path)
+                        tree.scroll_to_cell(path, None, True, 0.35, 0.0)
+                        return
+                    filt = filtered.iter_next(filt)
+                if first is not None:
+                    path = filtered.get_path(first)
+                    sel.select_path(path)
+                    tree.scroll_to_cell(path, None, True, 0.0, 0.0)
+
+            def refilter(*_args):
+                filtered.refilter()
+                select_family(chosen_family or automatic)
+            search.connect('search-changed', refilter)
+            chooser.show_all()
+            GLib.idle_add(lambda: (search.grab_focus(), False)[1])
+            select_family(chosen_family or automatic)
+            try:
+                if chooser.run() == Gtk.ResponseType.OK:
+                    model, treeiter = tree.get_selection().get_selected()
+                    if treeiter is not None:
+                        chosen_family = model[treeiter][0]
+                        refresh_font()
+            finally:
+                chooser.destroy()
+
+        use_default.set_active(not chosen_family)
+        use_default.connect('toggled', refresh_font)
+        font_button.connect('clicked', choose_font)
+        refresh_font()
+        font_box.pack_start(use_default, False, False, 0)
+        font_box.pack_start(font_button, False, False, 0)
+        font_tip = _('Choose the font family for the CFT, legend and exports. Gramps default follows the interface font when available.')
+        for widget in (font_label, use_default, font_button):
+            widget.set_tooltip_text(font_tip)
+        display_grid.attach(font_label, 0, 3, 1, 1)
+        display_grid.attach(font_box, 1, 3, 1, 1)
+
         grid = display_grid
         for row, (key, label) in enumerate((('show_title', _('Show title')), ('show_footer', _('Show tree name and generation date')),
             ('show_dates', _('Show birth and death dates')), ('show_ages', _('Show ages')),
             ('multiple_marriages', _('Show previous and subsequent marriages')),
-            ('show_interaction_hints', _('Show interaction hints'))), 3):
+            ('show_interaction_hints', _('Show interaction hints'))), 4):
             check = Gtk.CheckButton(label=label)
             check.set_active(self.visual[key])
             check.set_tooltip_text(tips[key])
@@ -1229,6 +1435,9 @@ class CFTGramplet(Gramplet):
                         else:
                             widget.set_value(DEFAULT_OPTIONS[key])
                     span.set_active_id('auto')
+                    chosen_family = ''
+                    use_default.set_active(True)
+                    refresh_font()
                     annotation.get_buffer().set_text(DEFAULT_OPTIONS['annotation'])
                     continue
                 if response == Gtk.ResponseType.OK:
@@ -1238,6 +1447,7 @@ class CFTGramplet(Gramplet):
                     chosen_span = span.get_active_id()
                     values = {**self.visual, **{key: widget.get_active() if isinstance(widget, Gtk.CheckButton)
                         else widget.get_value() for key, widget in controls.items()}}
+                    values['font_family'] = '' if use_default.get_active() else (chosen_family or automatic)
                     values['auto_couple_span'] = chosen_span == 'auto'
                     values['couple_time_span'] = (DEFAULT_OPTIONS['couple_time_span'] if chosen_span == 'auto'
                                                   else int(chosen_span))
@@ -1269,35 +1479,45 @@ class CFTGramplet(Gramplet):
             dlg.destroy()
 
     def show_help(self, *_args):
-        """Display the local Markdown help in the Gramps interface language."""
-        dlg = self._dialog("CFT — " + _("Help"))
-        dlg.add_button(_("Close"), Gtk.ResponseType.CLOSE)
-        dlg.set_default_size(680, 580)
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=16)
+        """Use optional Markdown Dash for local Help; otherwise open GitHub."""
+        # Use the MarkdownBased API described in Brian's HelpDocButton.md.
+        # Use distinct document names so explicit language links are not
+        # redirected by Markdown Dash's automatic locale resolution.
+        path = os.path.join(_plugin_dir, "Help.md")
+        languages = getattr(glocale, "language", ()) or ()
+        if isinstance(languages, str):
+            languages = languages.split(":")
+        for language in languages:
+            code = language.split(".", 1)[0].split("@", 1)[0].replace("-", "_").lower()
+            if code in ("pt", "pt_pt"):
+                translated = os.path.join(_plugin_dir, "Help-pt_PT.md")
+                if os.path.isfile(translated):
+                    path = translated
+                break
+            if code.split("_")[0] == "en":
+                break
         try:
-            markdown = load_help(_plugin_dir, glocale.language)
-        except (OSError, UnicodeError) as error:
-            # Keep the dialog usable even if a documentation file is missing.
-            blocks = [GLib.markup_escape_text(str(error))]
-        else:
-            blocks = help_blocks(markdown)
-        for markup in blocks:
-            label = Gtk.Label()
-            label.set_markup(markup)
-            label.set_xalign(0)
-            label.set_line_wrap(True)
-            label.set_selectable(True)
-            label.set_max_width_chars(75)
-            panel.pack_start(label, False, False, 0)
-        scroll.add_with_viewport(panel)
-        dlg.get_content_area().pack_start(scroll, True, True, 0)
-        dlg.show_all()
-        try:
-            dlg.run()
-        finally:
-            dlg.destroy()
+            from MarkdownUtils import resolve_markdown_dash_opener
+            opener = resolve_markdown_dash_opener()
+            if opener is not None and os.path.isfile(path):
+                dialog = opener(path, self.uistate, parent=self.uistate.window,
+                                addon_name=_("Contextual Family Trees"))
+                if dialog is not None:
+                    # Use only GTK's public dialog API; do not modify Markdown Dash.
+                    try:
+                        dialog.get_content_area().set_border_width(16)
+                    except Exception:
+                        logging.getLogger(__name__).debug(
+                            "CFT Help margin unavailable", exc_info=True)
+                return
+        except Exception:
+            # Missing, incompatible or broken optional viewers must not
+            # prevent the user from accessing the online documentation.
+            logging.getLogger(__name__).debug("CFT local Help unavailable", exc_info=True)
+        plugin = PluginRegister.get_instance().get_plugin("CFTGramplet")
+        help_url = getattr(plugin, "help_url", None)
+        if help_url:
+            display_url(help_url)
 
     # Gramps preferences and database lifecycle.
     def build_options(self):
@@ -1319,6 +1539,7 @@ class CFTGramplet(Gramplet):
         """Reset database-scoped navigation and listen for relevant record changes."""
         db = self.dbstate.db
         SNAPSHOTS.select(db)
+        self._diagnostic_db = None
         self._pending_record_view = None
         self._cancel_refresh_idle()
         for window in list(self._open_windows):
@@ -1326,10 +1547,13 @@ class CFTGramplet(Gramplet):
         for entity in ("person", "family", "event", "place"):
             for action in ("add", "update", "delete", "rebuild"):
                 self.connect(db, f"{entity}-{action}", self._records_changed)
+        # Refresh even when switching trees does not change the active person.
+        self._request_refresh(defer=True)
 
     def _clear_snapshot(self, *_args):
         """Release shared data when Gramps closes the database."""
         SNAPSHOTS.clear()
+        self._diagnostic_db = None
 
     def active_changed(self, handle):
         pending = self._pending_record_view
@@ -1381,21 +1605,34 @@ class CFTGramplet(Gramplet):
                 self.update()
         return False
 
-    @ staticmethod
-    def person_label(person):
-        return f"{name_displayer.display(person)} [{person.get_gramps_id()}]"
-
-    def _build_scenes(self, db, person):
-        """Build one CFT scene per complete root couple of the active person."""
-        people, families, _warnings = SNAPSHOTS.get(db, person, self.generations + 2)
+    def _build_scenes(self, db, person, metrics=None):
+        """Build scenes for the active person’s unions or their complete parental couple."""
+        started = perf_counter() if metrics is not None else None
+        try:
+            people, families, _warnings, (root_handles, focus_id) = SNAPSHOTS.get(db, person, self.generations + 2, metrics)
+        finally:
+            if metrics is not None:
+                metrics.snapshot_seconds += perf_counter() - started
+        if metrics is not None:
+            metrics.snapshot_people = len(people)
+            metrics.snapshot_families = len(families)
         tree_name = db.get_dbname() or ''
-        roots = [families[fh] for fh in person.get_family_handle_list() if fh in families]
+        roots = [families[fh] for fh in root_handles if fh in families]
         for f in sorted(roots, key=lambda item: marriage_date_key(item['date'])):
             h, m = f['father'], f['mother']
             if h not in people or m not in people:
                 continue
-            couples, others = compute(people, h, m, self.generations + 2,
-                                      max_age=self.visual['max_age'])
+            started = perf_counter() if metrics is not None else None
+            try:
+                couples, others = compute(people, h, m, self.generations + 2,
+                                          max_age=self.visual['max_age'])
+            finally:
+                if metrics is not None:
+                    metrics.preprocessing_seconds += perf_counter() - started
+            if focus_id and focus_id in couples[0].get('child_ids', ()):
+                couples[0]['focus_child_id'] = focus_id
+                couples[0]['focus_child_name'] = people[focus_id]['name']
+                couples[0]['focus_child_name_parts'] = people[focus_id].get('name_parts')
             # UI counts ancestors from zero; internal rows count the root as one.
             visible = self.generations + 1
             # Store only the identifiers needed by this scene. Handles are
@@ -1411,6 +1648,12 @@ class CFTGramplet(Gramplet):
         """Rebuild the root choices and schedule the selected preview."""
         if self._disposed:
             return
+        startup = self._startup
+        started = perf_counter() if startup is not None else None
+        if startup is not None:
+            if startup["first_main"] is None:
+                startup["first_main"] = started - startup["start"]
+            startup["main_calls"] += 1
         self._cancel_refresh_idle()
         self._building = True
         try:
@@ -1418,26 +1661,63 @@ class CFTGramplet(Gramplet):
         finally:
             self._building = False
             self.draw_button.set_sensitive(bool(self.root_combo.get_active_id()))
+            if startup is not None:
+                startup["main"] += perf_counter() - started
+                if not self.cft_results:
+                    startup["empty_main_calls"] += 1
+                    if startup["empty_main_calls"] == 1:
+                        diagnostic_print(f"[CFT startup {id(self):x}] outcome=pending_no_scene; "
+                              f"elapsed={(perf_counter() - startup['start']) * 1000:.3f} ms; "
+                              "waiting_for_first_draw", flush=True)
+                elif startup["first_ready_main"] is None:
+                    startup["first_ready_main"] = started - startup["start"]
             self.schedule_preview()
+
+    def _report_database_size(self, db):
+        """Count records once per database activation; time separately from rebuild."""
+        if self._diagnostic_db is db:
+            return
+        self._diagnostic_db = db
+        started = perf_counter()
+        counts = []
+        for kind, method in (("people", "get_number_of_people"),
+                             ("families", "get_number_of_families")):
+            try:
+                value = getattr(db, method)()
+            except Exception as exc:
+                value = f"unavailable({type(exc).__name__})"
+            counts.append(f"{kind}={value}")
+        elapsed = perf_counter() - started
+        if self._startup is not None:
+            self._startup['count_time'] += elapsed
+        diagnostic_print(f"[CFT database] {'; '.join(counts)}; count_time={elapsed * 1000:.3f} ms", flush=True)
 
     def _refresh_data(self):
         """Resolve the current Gramps selection into available CFT scenes."""
         selected = self.root_combo.get_active_id()
         self.cft_results = {}
         self.root_combo.remove_all()
-        self._empty_message = _("Select a person with a complete root couple.")
+        self._empty_message = _("Unable to draw a CFT: no partner or parental couple recorded.")
         db = self.dbstate.db
         if not db.is_open():
             self._empty_message = _("No family tree open.")
             return
+        if PERFORMANCE_DIAGNOSTICS:
+            self._report_database_size(db)
         handle = self.get_active("Person")
-        if not handle or not db.has_person_handle(handle):
+        metrics = ReadMetrics() if PERFORMANCE_DIAGNOSTICS else None
+        reader = MeasuredDatabase(db, metrics) if metrics is not None else db
+        if not handle or not reader.has_person_handle(handle):
             self._empty_message = _("No active person. Select a person in Gramps.")
             return
         try:
-            self._build_scenes(db, db.get_person_from_handle(handle))
+            person = reader.get_person_from_handle(handle)
+            self._build_scenes(db, person, metrics)
         except Exception as exc:
             self._empty_message = _("CFT preprocessing error: {error}").format(error=f"{type(exc).__name__}: {exc}")
+        finally:
+            if metrics is not None:
+                metrics.report(self.generations, len(self.cft_results))
         if self.cft_results:
             if not selected or not self.root_combo.set_active_id(selected):
                 self.root_combo.set_active(0)

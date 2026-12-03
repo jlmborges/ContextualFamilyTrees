@@ -2,9 +2,9 @@
 
 [README.md](README.md) ● [Help.md](Help.md) ● [DEVELOPMENT.md](DEVELOPMENT.md)
 
-Version 0.9.0 — Gramps 6.0.
+Development notes for beta 0.9.1 — Gramps 6.0. Registration is set to 0.9.1.
 
-This beta release is based on internal development build 1.0.59. The version numbers in the historical notes below refer to internal builds, not to previous distributed releases.
+Beta 0.9.0 was based on internal development build 1.0.59. The 1.0.x version numbers in the historical notes below refer to internal builds, not to previous distributed releases. The current behavior is summarized in the data flow and post-0.9.0 development sections; historical descriptions may no longer apply.
 
 For installation and usage, see [README.md](README.md).
 
@@ -25,11 +25,11 @@ The CFT visualization implements the design introduced in the 2019 paper in *Inf
 
 ## Data flow and conventions
 
-1. The adapter follows the active person’s family handles to read only the required ancestor couples, their biological children, and the family references needed to classify descendants. The scoped snapshot is reused for the same person and generation depth while database records and name formats are unchanged.
-2. For each complete root couple of the active person, preprocessing builds the binary couple slots, including one auxiliary generation.
-3. The renderer draws visible couples once (type-3 collapse), then draws the connectors from the child anchors to the correct descendant boxes.
+1. The adapter follows the active person’s family handles to read only the required ancestor couples or single known biological parents, their biological children, and the family references needed to classify descendants. The scoped snapshot is reused for the same person and generation depth while database records and name formats are unchanged.
+2. Prefer the active person’s own complete unions. If none exists, use a complete biological parental couple and retain the selected child ID and name as focus metadata. If neither exists, no scene is constructed. For each valid root, preprocessing builds the binary couple slots, including one auxiliary generation. Partial ancestor pairs keep their known parent in the corresponding slot.
+3. The renderer draws visible couples or single ancestors once (type-3 collapse), then draws the connectors from the child anchors to the correct descendant boxes. The focus child is highlighted only in the root strip.
 4. The GTK controller manages the selected scene. Each viewport has its own zoom and pan; the inverse transform maps clicks to the renderer's hit regions. Person details are read directly from the database using stored handles.
-5. Export renders the full scene independently of the viewport. PNG and JPEG use exact raster dimensions; PDF uses a vector surface.
+5. Export renders the full scene independently of the viewport. PNG and JPEG use resolved raster dimensions; PDF uses a vector surface. Export is initiated from the Gramplet, not the independent window.
 
 The implementation retains the original CFT field names (`nasc`, `last`, `cas`, `filhos`, `genero`, `status`, etc.) to preserve compatibility with the original algorithm. `_h` and `_m` identify the two partner slots. The root is generation 0 in the UI but generation 1 in the internal binary traversal. For `g` UI ancestor generations, the controller requests `g+2` internal generations and displays `g+1`; the auxiliary generation supplies connector geometry.
 
@@ -59,7 +59,7 @@ Root and parent couple widths are 150% and 125% of the base width. The original 
 - All CFT instances in People, Relationships and Charts share the generation count, visual settings and export preferences. Changes are saved in the Gramps user configuration directory.
 - Each instance retains its own root-couple selection and one-step Back history; Gramps still controls the active person. Back restores the previous root and sidebar viewport, not the shared generation count.
 - Open window creates a live view of its owning Gramplet. Root, generation and visual changes update the drawing, click targets, title and export target; a missing scene disables interaction and export. Each detached canvas retains its own zoom and pan.
-- In-application Help covers these behaviors, zoom, pan, Fit to window, person details, navigation, settings, legend and export. The Help button reads `Help.md` or a localized `Help-<locale>.md` using the Gramps message language. Keep the localized files beside the Python modules. The lightweight text renderer supports headings, paragraphs, bullet lists, emphasis and web links; screenshots and repository navigation remain in the Markdown files. No extra Markdown library is required.
+- Help covers these behaviors, zoom, pan, Fit to window, person details, navigation, settings, legend and export. The Help button uses the optional MarkdownBased API to open `Help.md` or `Help-pt_PT.md` in Markdown Dash, selecting the initial document according to the Gramps language. The two filenames are distinct to allow manual navigation without automatic locale redirection. If the viewer is missing, inactive or fails to open, the registered `help_url` opens the published `Help.md` on GitHub. Keep the localized files beside the Python modules and screenshots in `media/`. No extra addon is required to run CFT.
 
 ### Validation and manual checks
 
@@ -347,3 +347,119 @@ Export validation warnings and export/person-detail/person-edit errors use `Warn
 ## Native Gramps gender colors
 
 The Geometry & dates tab has one persistent `use_gramps_colors` checkbox, off by default. The former custom color preferences are ignored. The renderer uses the original CFT palette or reads `colors.male-alive`, `colors.female-alive` and `colors.unknown-alive` from the active Gramps color scheme. The same fills apply regardless of vital status, including the legend and exports. The white background and other styling remain unchanged. Global palette changes repaint open CFT canvases when native colors are enabled. Restore defaults returns to the paper palette.
+
+
+## Post-beta 0.9.0 development (V007–V023)
+
+- **V007:** permit one known biological parent in ancestor slots, preserving empty partner positions and connector anchors. Root couples must remain complete.
+- **V008–V011:** fall back to the complete biological parental couple for a selected person without a complete union. Enlarge the selected child glyph and outline by 50%, place the name below the full child strip, and add a localized caption. Do not change the remaining family representation.
+- **V012–V014:** unify physical raster export resolution (200–1200 DPI, default 300, subject to side limits); display pixel dimensions, megapixels and a large-image memory warning. Preserve vector PDF and custom dimensions. Suggest filenames from the database, short names, visible generation count and page format. Use the focus person alone in the title and filename when the root is parental.
+- **V015–V016:** explain why no CFT can be constructed; attempted navigation from a displayed CFT warns and preserves the current scene and active person if the destination has no valid root.
+- **V017–V018:** shorten undated lifespan boxes to two-thirds of their original height and reposition, rather than enlarge, them when necessary to meet the union level.
+- **V019:** developer diagnostics disabled by default. Start Gramps with `CFT_PERFORMANCE=1` to enable timings and logging; add `CFT_PROFILE_SNAPSHOT=1` for snapshot profiling. The log path is `C:/temp/cft_performance.log` on Windows and the system temporary directory on other platforms. Do not enable these variables for normal use.
+- **V020–V021:** request native decoration and maximize support for the independent window, without modifying native Gramps Undock. Save As is available only in the Gramplet. Actual macOS decoration behavior remains to be verified.
+- **V022–V023:** review translated strings, remove obsolete messages and unused controller methods, update documentation, localize PNG allocation/encoding errors, and make custom PDF unit conversion consistent with the vector page-size convention (96 px/in) instead of the hidden raster DPI setting. The layout and preprocessing algorithms are unchanged in V023.
+
+### Regression tests
+
+From the plugin source directory, run `python -m unittest discover -s tests -v`. The tests use standard-library unittest and synthetic genealogical data. Cairo rendering tests require Pycairo (included with Gramps; skipped if unavailable). No private genealogy or extra runtime dependency is needed. Tests are intended for the source repository and need not be included in installation packages.
+
+Before publishing, manually test GTK/Gramps: switch databases, select a complete union and a parental fallback, navigate to an invalid root and verify the current scene remains intact, change shared settings, open and maximize the independent window, review local Help in both languages, and export PNG/JPEG/PDF in paper, screen and custom modes. Verify the PDF custom unit conversion and filenames. Check macOS window behavior with a macOS user. The headless tests do not establish native GTK integration or platform compatibility.
+
+### V026
+
+- For exactly two ancestor generations (three visible levels), balance the gaps by shifting the middle generation downward by at most one quarter of a generation box height when the actual lower gap is larger. The root and upper generation remain fixed; other depths and the lifespan scale are unchanged.
+- Local Help now renders bundled screenshots in both languages, limits their width to 780 pixels without upscaling, and defaults to a resizable 900 × 750 window. Missing images fall back to their alternative text.
+
+### V027
+
+- Replace the V026 three-level gap redistribution with compact spacing. Use the actual visible person-box envelopes and conservative child-strip bounds. Reduce each positive free gap to at most 25% of the reference box height; do not reduce smaller gaps or worsen existing overlaps. Centre the compacted tree within the original vertical extent by shifting all slots upward by half the total reduction. Shift the auxiliary generation with the upper visible generation. The original spacing remains for incomplete levels and all other depths. Horizontal coordinates, box dimensions, temporal scale, and Help are unchanged. The quarter-height target is an aesthetic heuristic; validate it visually in Gramps.
+
+### V028 — Font family
+
+- Add a persistent family-only selector in Display, with Gramps default (empty stored family) and installed PangoCairo families. Restore defaults resets the family. Existing settings remain valid; no migration is required.
+- Resolve the GTK interface font setting to an installed family, including generic aliases where Pango can identify a concrete family. If unavailable, use an explicit cross-platform fallback order, with Sans last. Missing custom families retain their saved name and fall back at rendering time.
+- Resolve once per plot paint; use the same family for width measurement and drawing, the title, legend, annotations and exports. Existing size factors, geometry and preprocessing are unchanged. Standalone Cairo uses its own font backend.
+- Update both Help texts and all seven translation catalogs. The Display screenshot predates the new selector and needs a fresh capture from Gramps.
+- Validate the selector and actual default on Windows, Linux and macOS, especially the reported legacy Helvetica installation. Native GTK/Pango is not available in the headless test environment.
+
+
+### V029 — Native font chooser and ancestry indicators
+
+- Replace the long font dropdown with a Gramps-default checkbox and a native GTK family-only font chooser. Preserve the existing stored family and size factors.
+- Draw a small black upward triangle above each individual in the uppermost displayed generation with a known biological parent. Use existing snapshot parent IDs; include the marker in the upper fitting extent. The legend and Help explain the marker.
+- No changes to database reads, preprocessing, or generation spacing.
+
+
+### V030 — Compact font-family picker and subtler ancestry marker
+
+- Replaced the native GTK font chooser dialog with a compact searchable list of installed font families shown in the normal interface font. This avoids oversized decorative previews and keeps the setting focused on family selection only. The stored preference and renderer behavior are unchanged.
+- Reduced the size of the top-generation ancestry indicator and changed it from black to dark grey, including the legend example and fitting extent.
+
+
+### V032 — Ancestry marker refinement and font picker translations
+
+- Reduced the ancestry marker height by about 19%, from .008 to .0065 of the normalized plot height, with a matching reduction for narrow boxes. Changed the fill to medium grey (#808080). The fitting extent includes the full marker and its gap. The legend uses the same drawing function.
+- Added the three missing font picker strings (_Cancel, Select, Search) to the translation template and all seven PO/MO catalogs. Corrected the Portuguese Help description of the ancestry marker. Screenshots remain pending.
+
+### V033 — Toolbar order and Display screenshot
+
+- Order the main toolbar buttons as Settings, Save As, Legend, Help.
+- Replace the Display screenshot. The main window screenshot and legend still need updating.
+
+### V034 — Help update
+
+- Updated the main Gramplet and Display screenshots and clarified font selection and the top-generation ancestry indicator in the English and Portuguese Help. No functional code changes.
+
+### V035 — Help window size
+
+- Increase the default Help window size from 900 × 750 to 1100 × 850. The Help content, screenshot scaling and other dialogs are unchanged.
+
+### V036 — What's new
+
+- Update the user-facing release notes for beta 0.9.1. No functional code changes.
+
+### V037 — Legend refinement
+
+- Double the ancestry marker size in the legend only, and reduce the child glyph dimensions by 15%. Remove the redundant dotted-endpoint note. Place the previous and subsequent marriage ticks symmetrically and closer to the current marriage line, with aligned callouts. Main CFT rendering is unchanged.
+
+### V038 — Legend proportions and child alignment
+
+- Widen the legend ancestry triangle to equilateral proportions in canvas coordinates, preserving its height and colour. Centre the child strip under the couple with the same contiguous pitch as in the CFT. The main tree rendering is unchanged.
+
+### V039 — Release notes and Help screenshot
+
+- Review the user-facing release notes against the post-0.9.0 development history. Replace the shared legend screenshot with the latest Gramps capture. No functional code changes.
+
+### V040 — Database change refresh
+
+- Request a deferred refresh at the end of `db_changed()` after resetting database-scoped state, closing independent windows and connecting record signals. Reuse the existing idle scheduling and coalescing mechanism. The refresh no longer depends solely on an active-person change. Headless checks cover the refresh request and idle scheduling; validate actual tree switching in Gramps.
+
+### V041 — Optional Markdown Help viewer
+
+- Keep the existing Help button and the canonical `Help.md` document. Use MarkdownUtils to resolve the optional Markdown Dash opener, with the registered GitHub URL as a browser fallback. Rename the Portuguese document to `Help_pt_PT.md` to match MarkdownBased localization. Remove the superseded local GTK Markdown parser. No changes to tree rendering or export.
+
+### V042 — Help presentation
+
+- Simplify the navigation of both Help documents, add a visible user-guide heading and a direct link to the published GitHub Help, and hide the local reader status footer. Add a modest content-area border using the returned GTK dialog. Keep MarkdownBased optional and unmodified. The reader controls image scaling (maximum 560 px in the supplied build). Local language resolution remains controlled by MarkdownBased. No changes to tree rendering or export.
+
+### V043 — Help language links
+
+- Restore the `Help-pt_PT.md` filename to avoid Markdown Dash interpreting explicit navigation as a locale lookup. Select the initial Help document using the Gramps language preferences. Link the Portuguese guide to its corresponding GitHub document. No changes to MarkdownBased or tree rendering.
+
+### V044 — Translation catalog synchronization
+
+- Verify all 183 active gettext messages in the seven existing interface catalogs. Synchronize source references and version metadata, remove the retired dotted-endpoint message, and rebuild and validate all seven binary catalogs. Existing translations, Help documents and functional code are unchanged.
+
+### V045 — Release notes
+
+- Consolidate the user-facing release notes for beta 0.9.1 against the post-0.9.0 development history. Note pending macOS confirmation. No functional code changes.
+
+### V046 — Export dialog width and zero return clearance
+
+- Increase the export filename entry from 44 to 54 characters to widen the Save As options dialog without changing its height explicitly.
+- Allow an arrow return clearance factor of 0 in the interface and preference validation. Keep the default (1.0), maximum (2.5) and step (0.1). When both the applicable arrow curvature and return clearance are zero, bypass the automatic arrival correction so the connector is straight, even if it overlaps a box. Positive clearance retains the previous geometry.
+
+### V047 — Compact generation time scale selector
+
+- Arrange the Auto and manual 100–250 year choices in a four-column GTK combo box popup instead of a tall single-column menu. Preserve all options, saved off-step values, defaults and preference handling. Windows visual validation is still required.

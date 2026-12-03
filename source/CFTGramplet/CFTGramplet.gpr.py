@@ -33,7 +33,7 @@ if (5, 2, 0) <= VERSION_TUPLE <= (6, 2, 0):
         description=_(
             "Contextual Family Trees - active person, spouses and their parental families"
         ),
-        version="0.9.0",  # build 20261130.2014
+        version="0.9.1",  # build V046 (20261203)
         # Compatibility and status
         gramps_target_version=major_version,
         status=BETA,
@@ -47,11 +47,5 @@ if (5, 2, 0) <= VERSION_TUPLE <= (6, 2, 0):
         # People
         authors=["José Luís Cabral de Moura Borges"],
         # Help
-        help_url="https://pages.up.pt/~up211706/cft/contextual-family-tree.html",
-        # help_url="https://github.com/jlmborges?tab=repositories",
-        # help_url="https://pages.up.pt/~up211706/index.html",
-        # help_url="https://pages.up.pt/~up211706/cft/contextual-family-tree.html",
-        # help_url="https://pages.up.pt/~up211706/visualgenealogy/visualgenealogy.html",
-        # help_url="https://www.facebook.com/visualgenealogy/",
-        # help_url="https://gramps.discourse.group/t/idea-for-a-new-navigational-view/575/9",        
+        help_url="https://github.com/jlmborges/ContextualFamilyTrees/blob/main/source/CFTGramplet/Help.md",
     )

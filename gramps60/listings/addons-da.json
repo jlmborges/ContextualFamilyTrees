@@ -1,13 +1,13 @@
 [
-{
-"n": "Kontekstuelle stamtr\u00e6er",
-"i": "CFTGramplet",
-"t": 10,
-"d": "Kontekstuelle stamtr\u00e6er - aktiv person, \u00e6gtef\u00e6ller og deres oprindelsesfamilier",
-"v": "0.9.0",
-"g": "6.0",
-"s": 2,
-"z": "CFTGramplet.addon.tgz",
-"h": "https://pages.up.pt/~up211706/cft/contextual-family-tree.html"
-}
+  {
+    "n": "Kontekstuelle stamtræer",
+    "i": "CFTGramplet",
+    "t": 10,
+    "d": "Kontekstuelle stamtræer - aktiv person, ægtefæller og deres oprindelsesfamilier",
+    "v": "0.9.1",
+    "g": "6.0",
+    "s": 2,
+    "z": "CFTGramplet.addon.tgz",
+    "h": "https://github.com/jlmborges/ContextualFamilyTrees/blob/main/source/CFTGramplet/Help.md"
+  }
 ]

@@ -1,69 +1,117 @@
 # Árvore genealógica contextual (CFT)
+<!-- controls=False edit=False status=False browse=False folder=False undocked=True -->
 
-[README.md](README.md) ● [English](Help.md) ● [DEVELOPMENT.md](DEVELOPMENT.md)
+## Guia de utilização
+
+[English](Help.md) · **Português (Portugal)** · [Ajuda no GitHub](https://github.com/jlmborges/ContextualFamilyTrees/blob/main/source/CFTGramplet/Help-pt_PT.md)
 
 ![Gramplet CFT](media/screenshot.png)
 
 ## Sobre a visualização
-A Contextual Family Tree (CFT) é uma representação visual de árvores genealógicas apresentada num artigo científico publicado na revista *Information Visualization* (Borges, 2019), que fornece informação adicional sobre o contexto familiar de cada antepassado.
 
-Ao contrário das árvores de antepassados convencionais, a CFT permite analisar visualmente:
-- A longevidade dos indivíduos e a comparação da duração da vida dos cônjuges
-- A dimensão das famílias e a ordem de nascimento dos filhos
-- A mortalidade infantil e durante a menoridade
-- Casamentos, divórcios e casamentos múltiplos
-- Indivíduos que surgem mais do que uma vez na árvore genealógica (colapso genealógico)
+A Contextual Family Tree (CFT) é uma representação visual de árvores genealógicas apresentada num artigo científico publicado na revista *Information Visualization* (Borges, 2019). Fornece informação adicional sobre o contexto familiar de cada antepassado.
+
+Ao contrário das representações convencionais de ascendência, a CFT permite analisar visualmente:
+
+- Longevidade individual e comparação da duração de vida entre parceiros
+- Dimensão da família e ordem de nascimento dos filhos
+- Mortalidade infantil e durante a infância
+- Casamento, divórcio e múltiplos casamentos
+- Repetição de antepassados na árvore genealógica (colapso genealógico)
 - Informação genealógica em falta
 
-A visualização também pode ajudar a identificar potenciais inconsistências nos dados genealógicos.
+A visualização pode também ajudar a identificar inconsistências nos dados genealógicos.
 
 ## Primeiros passos
-- A CFT está organizada em torno de casais. Tanto o casal de raiz como os casais de antepassados têm de ter ambos os membros identificados na árvore genealógica. As famílias com apenas um progenitor conhecido não são representadas. Não é necessário existir um registo de casamento.
-- Apenas são representadas relações biológicas entre pais e filhos (tipo de relação Nascimento no Gramps). Um filho é apresentado num casal apenas quando ambos os membros estão identificados como progenitores biológicos. As relações adotivas, de enteados e de tipo desconhecido são excluídas. O símbolo de descendência indica a existência de filhos biológicos conhecidos, mesmo quando apenas um progenitor biológico está registado. Se existirem vários casais de progenitores biológicos, é dada preferência à família principal biológica na representação dos antepassados; caso contrário, utiliza-se a primeira família biológica completa.
-- Nas vistas de Pessoas, Relações ou Gráficos, selecione um indivíduo no Gramps e escolha um casal na lista pendente. Os casais e os dados dos casamentos são ordenados pela data de casamento registada; os casamentos sem data aparecem no fim, pela ordem dos registos no Gramps.
-- Defina o número de gerações de antepassados. A geração 0 corresponde ao casal de raiz. Por predefinição, são apresentadas duas gerações de antepassados (três níveis, incluindo a raiz). É possível apresentar até seis gerações de antepassados, mas recomenda-se um máximo de quatro (cinco níveis, incluindo a raiz) para garantir a legibilidade. As linhas tornam-se mais finas nas gerações mais distantes.
-- Abrir janela apresenta uma vista independente e ampliável da mesma CFT, sincronizada com o casal de raiz, o número de gerações e as definições do gramplet. Cada vista tem o seu próprio zoom e deslocamento. Fechar a janela não altera a vista integrada.
+
+- A CFT está organizada em torno de casais, embora também seja possível representar antepassados individuais. Não é necessário existir um registo de casamento.
+- Quando o indivíduo selecionado não tem parceiro registado, os seus pais biológicos são utilizados como casal de raiz e o indivíduo é destacado entre os filhos. Se nenhum dos casais estiver identificado, é apresentada uma mensagem explicativa.
+- Apenas são representadas as relações biológicas entre pais e filhos (Nascimento no Gramps). As relações adotivas, com padrastos ou madrastas, e as relações desconhecidas são excluídas.
+- Selecione um indivíduo na vista de Indivíduos, Relações ou Gráficos. Se tiver vários parceiros, escolha o casal pretendido na lista pendente.
+- Selecione o número de gerações de antepassados a apresentar. A CFT permite apresentar o casal de raiz e até seis gerações de antepassados, embora se recomendem quatro ou menos gerações de antepassados para facilitar a leitura.
+- Utilize **Abrir janela** para explorar a CFT numa janela independente de maiores dimensões.
 
 ## Explorar a árvore
-- Utilize a roda do rato sobre a árvore para ampliar ou reduzir em torno do ponteiro, ou utilize +/−. Arraste com o botão esquerdo do rato para deslocar a árvore ampliada. Ajustar à janela repõe a vista completa (100%). A opção Mostrar dicas de interação nas Definições permite ocultar as dicas da área de visualização.
-- Clique num indivíduo ou num símbolo de um filho para consultar os seus dados (após o intervalo de duplo clique). Faça duplo clique para navegar diretamente para a respetiva CFT, se existir um casal completo. Caso contrário, a raiz mantém-se. Estas ações funcionam na vista integrada e na janela independente.
-- Editar indivíduo abre o editor nativo do Gramps sem alterar a raiz da CFT. Ao gravar, a CFT é atualizada, incluindo a janela independente, se estiver aberta. Se a raiz continuar disponível, são mantidos o zoom e o deslocamento da vista integrada.
-- Definir como raiz da árvore seleciona o indivíduo e apresenta a respetiva CFT, se existir um casal completo. Utilize o histórico de navegação do Gramps para voltar a um indivíduo anteriormente selecionado.
 
-## Definições e legenda
-- As Definições estão organizadas nos separadores Apresentação, Geometria e datas e Anotação. Permitem configurar o tamanho dos textos dos indivíduos (independentemente do título), a abreviatura dos nomes, a espessura das linhas, a curvatura das setas curtas e longas, a folga de chegada das setas de retorno, o tamanho das pontas das setas (fator de referência 1,0), a opacidade das alianças, o tamanho dos pontos de datas em falta (fator de referência 1,0), as cores, o título, as datas, as idades e as marcas de casamentos anteriores e posteriores. O separador Anotação permite adicionar texto opcional com várias linhas, também incluído nas exportações, com um fator próprio de tamanho de letra (1,0 por predefinição). As âncoras X e Y definem a posição do canto superior esquerdo do bloco de texto, em percentagem a partir da esquerda e do topo da figura (1,5% e 75% por predefinição). O texto, alinhado à esquerda, desenvolve-se para baixo, com largura configurável (10–50% da largura da figura, 30% por predefinição). As linhas longas são quebradas automaticamente sem reduzir o tamanho de letra. O bloco é ajustado aos limites da figura e fica acima do rodapé, sem alterar o tamanho de letra. Se o texto não couber, as reticências assinalam a parte omitida. Escolha a posição e o comprimento do texto de forma a evitar a sobreposição com a árvore. Deixe o campo vazio para ocultar a anotação. Passe o rato sobre cada parâmetro para ver a respetiva explicação. As setas longas percorrem horizontalmente pelo menos 18% da largura normalizada da árvore, independentemente do zoom. A folga de retorno afeta apenas a chegada das setas pelo lado oposto. Repor valores predefinidos repõe as definições visuais, incluindo as cores originais da CFT.
+- Utilize a roda do rato ou os botões +/− para ampliar ou reduzir a visualização. Arraste a árvore para a deslocar e utilize **Ajustar à janela** para voltar à vista completa.
+- Clique num indivíduo ou no símbolo de um filho para consultar os seus dados. O painel de informação disponibiliza as seguintes opções:
+  - **Editar indivíduo:** abre o editor de indivíduos do Gramps numa janela separada. A CFT é atualizada automaticamente após gravar as alterações no editor.
+  - **Definir como raiz da CFT:** apresenta a CFT do indivíduo selecionado.
+- Faça duplo clique num indivíduo para apresentar a sua CFT. Se não for possível, é apresentado um aviso sem alterar a CFT atual.
+- Utilize o histórico de navegação do Gramps para voltar a um indivíduo anteriormente selecionado.
 
-![Definições: Apresentação](media/SettingsDisplay.png)
+## Definições
 
-- **Usar as cores de sexo do Gramps** (Geometria e datas): desmarcada por predefinição, utiliza as cores originais do artigo CFT. Quando marcada, utiliza as cores de preenchimento para indivíduos do sexo masculino, feminino e desconhecido do esquema ativo do Gramps (cores de pessoas vivas, independentemente do estado vital). A mesma paleta aplica-se à árvore, à legenda e às exportações. O fundo permanece branco.
+A janela de **Definições** permite personalizar o aspeto da CFT, incluindo nomes, tamanhos de letra, linhas, setas, cores e a informação apresentada.
 
-![Definições: Anotação](media/SettingsAnnotation.png)
+Passe o ponteiro do rato sobre cada opção para consultar uma breve explicação.
 
-- Anos por caixa de geração: o modo automático (pelo menos 100 anos) é a opção predefinida. Selecione um valor numérico para definir manualmente a escala. Aumentar o intervalo temporal reduz proporcionalmente a altura das caixas de duração de vida em toda a CFT, o que pode evitar sobreposições em casais com diferenças de idade invulgares. Esta opção não altera a longevidade presumida, as datas estimadas ou os símbolos relativos aos filhos.
-- Longevidade máxima presumida (anos): 95 por predefinição. Se não existir um evento de óbito registado e a idade conhecida ou estimada ultrapassar este limite, o indivíduo é representado como falecido, com a extremidade da caixa pontilhada para indicar uma estimativa. Esta opção nunca altera os registos genealógicos.
-- Os filhos sem registo de óbito, cônjuge ou companheiro, nem descendentes são considerados vivos até à longevidade máxima presumida. Acima dessa idade, ou se existir um registo de óbito sem data, o evento pessoal datado mais recente (por exemplo, crisma, residência ou profissão) determina a idade mínima conhecida. Sem ano de nascimento ou informação suficiente, é utilizado o triângulo que indica ausência de notícias posteriores. Uma barra completa representa um filho presumivelmente vivo, com última informação de vida conhecida ou falecido na idade adulta, independentemente da idade em que foi registada a última informação de vida. As barras de altura reduzida são reservadas a óbitos registados antes dos cinco anos ou durante a menoridade (dos 5 aos 17 anos). Os símbolos de cônjuge ou companheiro, descendentes e antepassado direto mantêm a prioridade. Os eventos póstumos são excluídos.
-- O número de gerações, as definições visuais e as preferências de exportação são partilhados entre as vistas de Pessoas, Relações e Gráficos e guardados entre sessões. A seleção da raiz, o zoom e o deslocamento são independentes em cada vista.
-- Utilize a Legenda para interpretar os elementos gráficos. As alianças indicam um casamento registado; as alianças cruzadas indicam um divórcio registado. Uma linha horizontal contínua indica uma data de casamento conhecida; uma linha horizontal tracejada indica uma data de divórcio conhecida. Uma marca no bordo exterior da caixa de um indivíduo acima do nível do casamento indica um casamento anterior; abaixo desse nível, indica um casamento posterior. Cada marca representa um casamento adicional. A mesma ordenação por data aplica-se a estas marcas; nos casamentos sem data, a posição relativa é uma convenção e não uma prova da ordem cronológica.
+![Definições: separador de visualização](media/SettingsDisplay.png)
+
+![Definições: separador de geometria e datas](media/SettingsGeometry.png)
+
+Algumas opções são particularmente úteis:
+
+- **Tipo de letra:** utiliza, por defeito, o tipo de letra da interface do Gramps. Desmarque a opção predefinida do Gramps e clique no nome do tipo de letra para pesquisar e selecionar outro tipo de letra instalado. O tipo de letra selecionado é utilizado na CFT, na legenda e nas exportações.
+- **Usar as cores de sexo do Gramps:** substitui as cores originais da CFT pelas cores configuradas no Gramps.
+- **Anos por caixa de geração:** controla a escala temporal da visualização. Aumentar este valor reduz a altura das caixas que representam a duração de vida.
+- **Longevidade máxima presumida (anos):** define a idade acima da qual se presume que um indivíduo sem óbito registado já faleceu. O valor predefinido é de 95 anos.
+- **Anotação:** permite acrescentar texto à visualização e definir a sua posição, largura e tamanho de letra. A anotação é uma definição global e não está associada a uma árvore genealógica ou a um indivíduo específico.
+
+![Definições: separador de anotação](media/SettingsAnnotation.png)
+
+As definições são partilhadas entre as vistas de Indivíduos, Relações e Gráficos e guardadas entre sessões.
+
+Utilize **Repor valores predefinidos** para restaurar as definições originais da visualização.
+
+## Compreender a visualização
+
+Utilize a **Legenda** para interpretar os elementos gráficos da CFT.
 
 ![Legenda da CFT](media/Legend.png)
 
+- A altura das caixas representa a duração de vida dos indivíduos.
+- As caixas tracejadas indicam a falta de informação sobre a duração de vida.
+- Os pontos indicam a ausência da data de nascimento ou de morte.
+- As alianças representam casamentos e as alianças riscadas representam divórcios. As linhas por baixo das alianças indicam as respetivas datas, quando conhecidas.
+- As marcas nas laterais das caixas dos indivíduos indicam outros casamentos.
+- Os símbolos dos filhos fornecem informação sobre filhos, parceiros e descendentes, bem como sobre a mortalidade infantil e durante a infância.
+- As barras de altura reduzida indicam óbitos registados antes dos 5 anos ou entre os 5 e os 17 anos.
+- Um pequeno triângulo cinzento a apontar para cima, sobre um indivíduo da última geração, indica que existe pelo menos um progenitor biológico registado na base de dados, para além das gerações apresentadas.
+- As setas ligam indivíduos de diferentes gerações.
+
+As datas estimadas e os pressupostos sobre a duração de vida são utilizados apenas para efeitos de visualização e não alteram os registos do Gramps.
+
 ## Exportar a visualização
-- Gravar como… exporta a CFT atual completa, independentemente do zoom e do deslocamento, nos formatos PNG, PDF vetorial ou JPG. Esta opção também está disponível na janela independente.
-- A exportação é sempre em formato horizontal. O nome sugerido inclui o formato de papel (por exemplo, `_A3`) ou as dimensões (por exemplo, `_1920x1080px` ou `_420x297mm`). É atualizado ao mudar o formato, exceto se editar o nome manualmente. Nas dimensões personalizadas, a largura deve ser superior à altura.
-- Escolha Papel (impressão) para utilizar os formatos de papel do Gramps e definir as dimensões físicas e a resolução (DPI), Ecrã (16:9) para formatos predefinidos ou dimensões personalizadas em pixéis, ou Personalizado. O tamanho de letra da exportação é independente do tamanho na vista do ecrã; o tamanho do título e as cores são partilhados com as Definições. O título automático é o mesmo da vista de pré-visualização. Utilize Mostrar título nas Definições para o incluir ou ocultar. Ocultar o título permite utilizar mais espaço vertical para a árvore. A opção Mostrar nome da árvore e data de criação inclui, de forma independente, um rodapé no canto inferior direito com o nome da árvore genealógica de origem e a data de criação da figura (AAAA-MM-DD). Na exportação é utilizada a data efetiva da exportação. A referência ao artigo surge centrada abaixo da pré-visualização e não é incluída nas figuras exportadas.
+
+Utilize **Gravar como…** no gramplet para exportar a CFT completa nos formatos PNG, JPG ou PDF vetorial, independentemente do nível de ampliação da visualização.
+
+Estão disponíveis três opções de exportação:
+
+- **Papel (impressão):** formatos de papel normalizados para impressão.
+- **Ecrã (16:9):** formato panorâmico.
+- **Personalizado:** dimensões definidas pelo utilizador.
+
+Para imagens raster com dimensões físicas, a resolução pode ser definida entre 200 e 1200 DPI, sendo 300 DPI o valor predefinido. As dimensões resultantes e os megapixéis são apresentados antes de gravar.
+
+As exportações em PDF vetorial são independentes da resolução.
+
+O nome de ficheiro sugerido inclui o nome da árvore genealógica, os nomes abreviados dos indivíduos selecionados, o número de gerações e o formato de exportação.
+
+O título, a legenda, a anotação e a informação sobre a origem dos dados podem ser personalizados.
 
 ## Leituras complementares e exemplos
-### Contextual Family Tree Visualization Design
-Descrição da representação visual e exemplos com dados genealógicos reais e hipotéticos.
+
+**Contextual Family Tree Visualization Design**
 
 [Universidade do Porto – página do projeto CFT](https://pages.up.pt/~up211706/cft/contextual-family-tree.html)
 
-### Carlos II de Espanha – estudo de caso
-Exemplo prático de utilização de uma CFT para explorar e interpretar relações familiares complexas.
+**Carlos II de Espanha – estudo de caso**
 
 [Revealing Information – artigo no blogue](https://revealinginformation.blogspot.com/2023/11/charles-ii-of-spain-analysis-of-his.html)
 
-### Referência científica
+**Referência científica**
+
 Borges, J. (2019). A contextual family tree visualization design. *Information Visualization*, 18(4), 439–454.
 
 [Ler o artigo científico (DOI)](https://doi.org/10.1177/1473871619845095)

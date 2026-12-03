@@ -231,22 +231,21 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
     retained, and children are sorted by birth year and month. Returns
     (couple_rows, other_marriages); the input people mapping is not modified.
     """
-    if root_h not in people or root_m not in people:
+    if not root_h or not root_m or root_h not in people or root_m not in people:
         raise ValueError('Both root IDs must be known.')
     if not 1 <= generations <= 20:
         raise ValueError('generations must be between 1 and 20.')
     reference_year = reference_year or date.today().year
-    # A couple's children must be biological children of both partners.
+    # Complete pairs show children biological to both partners. Partial
+    # ancestor pairs show children matching the same single biological parent.
     # Membership includes non-main families and deduplicates repeated unions.
-    # A biological child of just one known parent still establishes that
-    # individual's descendant status, but is not shown as a couple's child.
     children_by_parents = {}
     descendant_ids = {p['id'] for p in people.values()
                       if p.get('has_biological_descendants', False)}
     for p in people.values():
-        for father, mother in set(p['biological_parent_pairs']):
+        for father, mother in {(f or '', m or '') for f, m in p['biological_parent_pairs']}:
             descendant_ids.update(x for x in (father, mother) if x)
-            if father and mother and father != mother:
+            if (father or mother) and father != mother:
                 children_by_parents.setdefault((father, mother), []).append(p)
     # The final internal generation supplies connector anchors, not extra visible couples.
     queue = deque([(1, 1, root_h, root_m, '')])
@@ -296,6 +295,8 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
             for side, person in enumerate((h, w)):
                 father = person['father'] if person else ''
                 mother = person['mother'] if person else ''
-                known = bool(father and mother and father in people and mother in people)
-                queue.append((slot * 2 + side, generation + 1, father if known else '', mother if known else '', person['id'] if known else ''))
+                father = father if father and father in people else ''
+                mother = mother if mother and mother in people else ''
+                queue.append((slot * 2 + side, generation + 1, father, mother,
+                              person['id'] if father or mother else ''))
     return output, others

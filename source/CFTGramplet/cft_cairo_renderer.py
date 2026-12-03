@@ -22,7 +22,7 @@ The Painter converts these coordinates to Cairo canvas coordinates. The same
 drawing primitives serve preview, vector PDF, raster export and hit testing.
 No Matplotlib, NumPy or external interpreter is required.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 import math
 try:
@@ -50,9 +50,78 @@ UNION_LINE_WEIGHT = .9
 UNION_MIN_WIDTH = .82
 ASPECT = 1.618
 
+# Prefer a concrete installed family rather than a platform-dependent alias.
+# Helvetica is deliberately late because legacy versions can cause macOS issues.
+FONT_FALLBACKS = ('Helvetica Neue', 'Segoe UI', 'Arial', 'DejaVu Sans',
+                  'Noto Sans', 'Liberation Sans', 'Helvetica', 'Sans')
+_GENERIC_FAMILIES = {'sans', 'sans-serif', 'serif', 'monospace', 'system-ui',
+                     'cursive', 'fantasy'}
+
+
+def installed_font_families(pango):
+    """Concrete families exposed by the same PangoCairo backend as the plot."""
+    if not pango:
+        return []
+    try:
+        font_map = pango[1].FontMap.get_default()
+        return sorted({family.get_name() for family in font_map.list_families()
+                       if family.get_name().casefold() not in _GENERIC_FAMILIES},
+                      key=str.casefold)
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        return []
+
+
+def _gtk_font_name():
+    """Read the current GTK interface default, without requiring GTK headlessly."""
+    try:
+        from gi.repository import Gtk
+        settings = Gtk.Settings.get_default()
+        return settings.get_property('gtk-font-name') if settings else None
+    except (ImportError, AttributeError, RuntimeError, TypeError, ValueError):
+        return None
+
+
+def resolve_font_family(requested='', pango=None, families=None):
+    """Resolve an installed family for the plot, ignoring GTK's size and style.
+
+    An empty preference follows GTK. A removed custom family falls back to
+    that default, then the explicit cross-platform alternatives. Resolve once
+    per paint so measurement and drawing share the same family.
+    """
+    if not pango:
+        return requested or 'Sans'  # Cairo's standalone toy-font backend.
+    Pango, PangoCairo = pango
+    available = {name.casefold(): name for name in (
+        installed_font_families(pango) if families is None else families)}
+
+    def installed(name):
+        return available.get((name or '').casefold())
+
+    if installed(requested):
+        return installed(requested)
+    try:
+        native = _gtk_font_name()
+        if native:
+            desc = Pango.FontDescription(native)
+            if installed(desc.get_family()):
+                return installed(desc.get_family())
+            # GTK may name a generic alias. Ask Pango which concrete family
+            # it resolves to, and accept it only if the backend lists it.
+            font_map = PangoCairo.FontMap.get_default()
+            font = font_map.load_font(font_map.create_context(), desc)
+            if font:
+                family = installed(font.describe().get_family())
+                if family:
+                    return family
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        pass
+    return next((available[name.casefold()] for name in FONT_FALLBACKS
+                 if name.casefold() in available),
+                ', '.join(FONT_FALLBACKS))
+
 # Shared visual preferences; export has a separate font-size setting.
 DEFAULT_OPTIONS = {
-    'font_factor': 1.0, 'title_font_factor': 1.3, 'name_length': 7, 'line_factor': 1.0,
+    'font_family': '', 'font_factor': 1.0, 'title_font_factor': 1.3, 'name_length': 7, 'line_factor': 1.0,
     'arrow_return_clearance': 1.0,
     'arrow_curvature': 1.0, 'long_arrow_curvature': 1.0, 'arrowhead_factor': 1.0, 'ring_alpha': .45, 'missing_dot_factor': 1.0,
     'show_title': True, 'show_footer': True, 'show_dates': True, 'show_ages': True,
@@ -66,7 +135,7 @@ DEFAULT_OPTIONS = {
 
 OPTION_RANGES = {
     'font_factor': (.5, 2.0), 'title_font_factor': (.5, 2.0), 'name_length': (4, 30),
-    'arrow_return_clearance': (.5, 2.5),
+    'arrow_return_clearance': (0., 2.5),
     'line_factor': (.5, 3.0), 'arrow_curvature': (0., 2.5), 'long_arrow_curvature': (0., 2.5), 'arrowhead_factor': (.3, 2.0),
     'ring_alpha': (0., 1.), 'missing_dot_factor': (.25, 2.), 'max_age': (65, 130),
     'couple_time_span': (100, 250), 'annotation_font_factor': (.5, 2.),
@@ -93,6 +162,9 @@ def visual_options(raw=None):
     for key in ('show_title', 'show_footer', 'show_dates', 'show_ages', 'multiple_marriages', 'show_interaction_hints', 'auto_couple_span', 'use_gramps_colors'):
         if isinstance(raw.get(key), bool):
             result[key] = raw[key]
+    family = raw.get('font_family')
+    if isinstance(family, str) and len(family) <= 256 and not any(ord(c) < 32 for c in family):
+        result['font_family'] = family.strip()
     if isinstance(raw.get('annotation'), str):
         result['annotation'] = raw['annotation']
     # Migrate the old right-corner selection without discarding the note.
@@ -160,7 +232,7 @@ def number(row, key):
         return None
 
 
-def layout_for(rows, n, options=None):
+def layout_for(rows, n, options=None, reference_year=None):
     """Lay out binary slots using one shared temporal scale for all couples.
 
     Automatic mode preserves the original lifespan-based scale. Manual
@@ -198,12 +270,47 @@ def layout_for(rows, n, options=None):
     opts = visual_options(options)
     if not opts['auto_couple_span']:
         max_age = opts['couple_time_span']
-    return Layout(tuple(pos), w, h, max_children, max_age)
+    lay = Layout(tuple(pos), w, h, max_children, max_age)
+    if n == 3:
+        # Compact the two gaps using actual visible box envelopes, not
+        # nominal generation slots. Keep the temporal scale and centre the
+        # compacted tree within its original vertical extent.
+        year = reference_year if reference_year is not None else date.today().year
+        envelopes = [[], [], []]
+        seen = set()
+        for row, position in zip(rows[:7], lay.positions):
+            key = couple_key(row)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            bounds = person_box_bounds(row, position, lay, year)
+            if bounds:
+                low = min(b[0] for b in bounds)
+                if number(row, 'filhos'):
+                    low = min(low, position.y - .48 * h)
+                envelopes[position.generation].append((low, max(b[1] for b in bounds)))
+        if all(envelopes):
+            lower_gap = min(b[0] for b in envelopes[1]) - max(b[1] for b in envelopes[0])
+            upper_gap = min(b[0] for b in envelopes[2]) - max(b[1] for b in envelopes[1])
+            # Limit free space to a quarter of the reference box height.
+            # Never shrink an already smaller gap or worsen an overlap.
+            target_gap = .25 * h
+            middle_shift = max(0., lower_gap - target_gap)
+            upper_shift = max(0., upper_gap + middle_shift - target_gap)
+            centre_shift = upper_shift / 2
+            shifts = (centre_shift, centre_shift - middle_shift,
+                      centre_shift - upper_shift, centre_shift - upper_shift)
+            if middle_shift or upper_shift:
+                lay = replace(lay, positions=tuple(
+                    replace(p, y=p.y + shifts[p.generation])
+                    for p in lay.positions))
+    return lay
 
 
 def couple_key(row):
-    """Identify a complete pair so repeated couples can be drawn once."""
-    return (row['id_h'], row['id_m']) if row.get('id_h') and row.get('id_m') else None
+    """Identify a nonempty pair, including a single known ancestor."""
+    h, m = row.get('id_h'), row.get('id_m')
+    return (h, m) if h or m else None
 
 
 def year_text(year, certain, living=False, current_year=None):
@@ -433,6 +540,9 @@ def arrival_controls(points, curvature, arrival_side=None, target_size=None, ret
     Blend continuously into the original geometry as the horizontal span
     increases. The same rule serves fitting, preview and export.
     """
+    # With both controls disabled, bypass the automatic arrival correction.
+    if curvature == 0 and return_clearance == 0:
+        return bezier_controls(points, 0.)
     if arrival_side in ('h', 'm') and target_size is not None and curvature > 0:
         a, b = points[0], points[-1]
         dy = a[1] - b[1]
@@ -567,7 +677,7 @@ def generation_line_scale(ancestor_generations):
 class Painter:
     """Draw normalized CFT glyphs and optionally collect their hit regions."""
 
-    def __init__(self, cr, width, height, pango=None, options=None, dot_scale=1.0, hit_regions=None, hit_offset=(0, 0), line_scale=1.0, hit_clip=None):
+    def __init__(self, cr, width, height, pango=None, options=None, dot_scale=1.0, hit_regions=None, hit_offset=(0, 0), line_scale=1.0, hit_clip=None, font_family=None):
         self.cr = cr
         self.w = width
         self.h = height
@@ -577,6 +687,7 @@ class Painter:
         self.line_scale = line_scale
         self.options = visual_options(options)
         self.options.update(gender_palette(self.options['use_gramps_colors']))
+        self.font_family = font_family or resolve_font_family(self.options['font_family'], pango)
         self.hit_regions = hit_regions
         self.hit_offset = hit_offset
         self.hit_clip = hit_clip or (0, 0, width, height)
@@ -609,7 +720,7 @@ class Painter:
         self.cr.stroke()
         self.cr.set_dash([])
 
-    def rect(self, x, y, w, h, fill, dashed=False, rounded=False):
+    def rect(self, x, y, w, h, fill, dashed=False, rounded=False, lw=.85):
         if h <= 0 or w <= 0:
             return
         cr = self.cr
@@ -625,7 +736,7 @@ class Painter:
             cr.rectangle(X, Y, W, H)
         self.color(fill)
         cr.fill_preserve()
-        self.stroke(lw=.85, dashed=dashed)
+        self.stroke(lw=lw, dashed=dashed)
 
     def line(self, points, lw=.9, dashed=False, min_width=0.):
         cr = self.cr
@@ -690,9 +801,9 @@ class Painter:
         else:
             cr.fill()
 
-    def triangle(self, points, fill):
+    def triangle(self, points, fill, lw=.8):
         """Soften child-symbol vertices without changing their nominal geometry."""
-        self._rounded_polygon([self.xy(*point) for point in points], fill, lw=.8, trim_factor=.08)
+        self._rounded_polygon([self.xy(*point) for point in points], fill, lw=lw, trim_factor=.08)
 
     def circle(self, x, y, r, fill):
         cr = self.cr
@@ -704,24 +815,29 @@ class Painter:
 
     def text_fits(self, text, size, max_width):
         """Measure unellipsized text using the same font as the painter."""
+        return self.text_width(text, size) <= max_width
+
+    def text_width(self, text, size):
+        """Return the unellipsized text width in normalized coordinates."""
         cr = self.cr
         cr.save()
         try:
             if self.pango:
                 Pango, PangoCairo = self.pango
                 lay = PangoCairo.create_layout(cr)
-                font = Pango.FontDescription('Sans')
+                font = Pango.FontDescription()
+                font.set_family(self.font_family)
                 font.set_absolute_size(size * self.scale * Pango.SCALE)
                 lay.set_font_description(font)
                 lay.set_text(text, -1)
                 _ink, logical = lay.get_extents()
                 measured = logical.width / Pango.SCALE
             else:
-                cr.select_font_face('Sans')
+                cr.select_font_face(self.font_family)
                 cr.set_font_size(size * self.scale)
                 extents = cr.text_extents(text)
                 measured = max(extents.width, extents.x_advance)
-            return measured <= max_width * self.w
+            return measured / self.w
         finally:
             cr.restore()
 
@@ -735,7 +851,8 @@ class Painter:
         if self.pango:
             Pango, PangoCairo = self.pango
             lay = PangoCairo.create_layout(cr)
-            font = Pango.FontDescription('Sans')
+            font = Pango.FontDescription()
+            font.set_family(self.font_family)
             font.set_absolute_size(size * Pango.SCALE)
             lay.set_font_description(font)
             lay.set_text(str(s), -1)
@@ -749,7 +866,7 @@ class Painter:
             PangoCairo.show_layout(cr, lay)
         else:
             # Used for standalone headless testing; Gramps supplies PangoCairo.
-            cr.select_font_face('Sans')
+            cr.select_font_face(self.font_family)
             cr.set_font_size(size)
             s = str(s)
             if max_width is not None:
@@ -878,7 +995,52 @@ def name_block_distances(ideal, font_height, lower, upper, gap):
     return [start + i * step for i in range(len(ideal))], half
 
 
-def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None):
+def marriage_level(row, births, base, life, ymax, max_age):
+    """Use the same marriage ordinate for drawing and extent calculations."""
+    known = [b for b in births if b is not None]
+    wedding = number(row, 'cas')
+    if known:
+        reference = wedding if wedding is not None else max(known) + 25
+        return base + (ymax - reference) * life / max_age
+    return base + life / 3
+
+
+def undated_box_bounds(base, life, marriage_y, h):
+    """Keep a fixed two-thirds height; shift only to accommodate the union.
+
+    Without birth dates the default marriage level is already at the centre
+    of the shortened box. Preserve the usual base whenever possible, and
+    retain room for the name above the marriage line.
+    """
+    height = life * (2 / 3)
+    margin = .15 * h
+    low = min(max(base, marriage_y + margin - height), marriage_y - margin)
+    return low, low + height
+
+
+def has_known_parent(row, side):
+    """The snapshot records known biological parents even beyond the visible tree."""
+    return bool(row.get('id_' + side) and
+                (row.get('pai_' + side) or row.get('mae_' + side)))
+
+
+def ancestry_marker_size(couple_width):
+    """Scale the upward marker for narrow boxes in deep trees."""
+    return min(.0065, .18 * couple_width)
+
+
+def ancestry_marker(p, x, top, couple_width, scale=1.0, equilateral=False):
+    """Small grey upward triangle above the individual box."""
+    height = ancestry_marker_size(couple_width) * scale
+    # The legend has a portrait aspect ratio; compensate for its unequal
+    # normalized x/y scales when drawing an equilateral example.
+    half = height * (p.h / (p.w * math.sqrt(3)) if equilateral else .34)
+    base = top + height * .14
+    p.triangle([(x - half, base), (x + half, base),
+                (x, base + height)], '#808080', lw=0)
+
+
+def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_generation=False):
     """Draw a couple and its children, or compute anchors for a hidden slot.
 
     The common chronological scale preserves relative lifespan and date
@@ -902,15 +1064,8 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None):
     births = [number(row, 'nasc_' + s) for s in ('h', 'm')]
     known = [b for b in births if b is not None]
     wedding = number(row, 'cas')
-    if wedding is not None and known:
-        my = ordinate(wedding)
-        known_wedding = row.get('cas_c') == 's'
-    elif known:
-        my = ordinate(max(known) + 25)
-        known_wedding = False
-    else:
-        my = base + .3 * life
-        known_wedding = False
+    my = marriage_level(row, births, base, life, ymax, layout.max_age)
+    known_wedding = wedding is not None and bool(known) and row.get('cas_c') == 's'
     status = str(row.get('cas_status') or '').upper()
     has = status in ('M', 'D', 'A') and bool(row.get('id_h') and row.get('id_m'))
     known_wedding = known_wedding and has
@@ -920,27 +1075,69 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None):
     # Widen only the person boxes, not the comparative child glyphs.
     cw = layout.box_width / layout.max_children
     anchors = {}
-    if row.get('id_h') and row.get('id_m'):
+    ids = row.get('child_ids', [])
+    focus_id = row.get('focus_child_id') if generation == 0 else None
+    focus_index = ids.index(focus_id) if focus_id and focus_id in ids else None
+    if row.get('id_h') or row.get('id_m'):
         for j in range(n):
             cx = x + (j - (n - 1) / 2) * cw
+            focused = j == focus_index
+            scale = 1.50 if focused else 1.
+            # The normal child pitch equals the glyph width. Make just enough
+            # room for the enlarged glyph, keeping its centre and all sizes.
+            if focus_index is not None and not focused:
+                cx += (-1 if j < focus_index else 1) * cw * .25
             anchors[j] = cx
             if not visible:
                 continue
-            ids = row.get('child_ids', [])
+            width, height, triangle = cw * scale, strip * scale, tri * scale
+            bottom = base - height - triangle
             if j < len(ids):
-                p.target(ids[j], cx - cw / 2, child_bottom, cw, tri + strip, 'child')
+                p.target(ids[j], cx - width / 2, bottom, width, height + triangle, 'child')
             st = statuses[j].lower() if j < len(statuses) else 'n'
             sex = genders[j].upper() if j < len(genders) else 'U'
             color = p.options['male_color'] if sex in ('M', 'H') else p.options['female_color'] if sex == 'F' else p.options['unknown_color']
             if st in CHILD_BAR_FRACTIONS:
-                bh = strip * CHILD_BAR_FRACTIONS[st]
-                p.rect(cx - cw / 2, base - bh, cw, bh, color, rounded=True)
+                bh = height * CHILD_BAR_FRACTIONS[st]
+                p.rect(cx - width / 2, base - bh, width, bh, color, rounded=True, lw=.85 * scale)
             else:
-                p.triangle([(cx - cw / 2, base - strip * .33), (cx - cw / 2, base), (cx + cw / 2, base)], color)
+                glyph_bottom = base - height * .33
+                p.triangle([(cx - width / 2, glyph_bottom), (cx - width / 2, base), (cx + width / 2, base)], color, lw=.8 * scale)
             if st in ('a', 'g'):
-                p.triangle([(cx, child_bottom), (cx + cw / 2, child_bottom + tri), (cx - cw / 2, child_bottom + tri)], color)
+                p.triangle([(cx, bottom), (cx + width / 2, bottom + triangle), (cx - width / 2, bottom + triangle)], color, lw=.8 * scale)
             elif st == 'c':
-                p.triangle([(cx, child_bottom + tri), (cx + cw / 2, child_bottom), (cx - cw / 2, child_bottom)], color)
+                p.triangle([(cx, bottom + triangle), (cx + width / 2, bottom), (cx - width / 2, bottom)], color, lw=.8 * scale)
+            if focused:
+                name = str(row.get('focus_child_name') or '')
+                if name:
+                    size = min(14., max(2.6, layout.box_width * 1600 * .092)) * p.options['font_factor']
+                    # Reserve the full enlarged symbol height, regardless of
+                    # status, so the name stays below the entire sibling row.
+                    label_bottom = bottom
+                    # Translators: caption for the selected individual when
+                    # the parental couple is drawn as the root instead.
+                    caption = _('(root without partner)')
+                    caption_factor = .8
+                    # Keep both complete lines within the existing root margin.
+                    max_width = min(.40, 2 * min(cx, 1 - cx) - .02)
+                    if max_width > 0:
+                        while (not p.text_fits(name, size, max_width) or
+                               not p.text_fits(caption, size * caption_factor, max_width)) and size > .5:
+                            size *= .9
+                        unit = p.scale / p.h
+                        gap = max(.003, .2 * size * unit)
+                        line_gap = .15
+                        height_factor = 1.2 * (1 + caption_factor) + line_gap
+                        size = min(size, max(.01, (label_bottom - gap - .002) / (height_factor * unit)))
+                        label_y = label_bottom - gap - .6 * size * unit
+                        caption_size = size * caption_factor
+                        caption_y = label_y - (.6 * (size + caption_size) + line_gap * size) * unit
+                        p.text(cx, label_y, name, size)
+                        p.text(cx, caption_y, caption, caption_size)
+                        for text, yy, font_size in ((name, label_y, size), (caption, caption_y, caption_size)):
+                            label_width = p.text_width(text, font_size)
+                            p.target(focus_id, cx - label_width / 2, yy - .6 * font_size * unit,
+                                     label_width, 1.2 * font_size * unit, 'label')
     if not visible:
         return Geometry(my, anchors, child_bottom)
 
@@ -957,10 +1154,10 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None):
         birth, last = births[i], ends[i]
         xx = x0 + i * w / 2
         if birth is None or last is None:
-            low, high = base, base + life
+            low, high = undated_box_bounds(base, life, my, h)
             box_bounds[side] = (low, high)
-            p.target(row['id_' + side], xx, base, w / 2, life, 'person')
-            p.rect(xx, base, w / 2, life, '#ffffff', dashed=True, rounded=True)
+            p.target(row['id_' + side], xx, low, w / 2, high - low, 'person')
+            p.rect(xx, low, w / 2, high - low, '#ffffff', dashed=True, rounded=True)
         else:
             low, high = ordinate(last), ordinate(birth)
             box_bounds[side] = (low, high)
@@ -971,6 +1168,11 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None):
             living = row.get('vivo_h' if side == 'h' else 'viva_m') == 'Y'
             if row.get('last_' + side + '_c') == 'n' and not living:
                 p.dots(xx + w * .05, xx + w * .45, low)
+    if top_generation:
+        for i, side in enumerate(('h', 'm')):
+            if side in box_bounds and has_known_parent(row, side):
+                low, high = box_bounds[side]
+                ancestry_marker(p, x0 + (i + .5) * w / 2, max(high, low + .001), w)
     if known_wedding:
         # Preserve the visibility of known dates even in deep trees.
         p.line([(x0, my), (x0 + w, my)], lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
@@ -1115,18 +1317,22 @@ def route(source, dest, side, index):
 
 def root_title(row):
     """Full given names followed by surnames, regardless of display format."""
-    def name(side):
-        parts = row.get('name_parts_' + side)
+    def name(display, parts):
         if parts:
             full = ' '.join(str(part or '').strip() for part in parts[:2]).strip()
             if full:
                 return full
-        full = str(row.get('nome_' + side) or '?').strip()
+        full = str(display or '?').strip()
         if ',' in full:
             surname, given = full.split(',', 1)
             return ' '.join(part.strip() for part in (given, surname) if part.strip())
         return full
-    return _('CFT for {husband} and {wife}').format(husband=name("h"), wife=name("m"))
+    if row.get('focus_child_id'):
+        return _('CFT for {person}').format(
+            person=name(row.get('focus_child_name'), row.get('focus_child_name_parts')))
+    return _('CFT for {husband} and {wife}').format(
+        husband=name(row.get('nome_h'), row.get('name_parts_h')),
+        wife=name(row.get('nome_m'), row.get('name_parts_m')))
 
 
 def figure_footer(payload, generated_on=None):
@@ -1144,30 +1350,43 @@ def figure_footer(payload, generated_on=None):
     return f'{tree}  |  {generated}' if tree else generated
 
 
+def person_box_bounds(row, pos, lay, year):
+    """Return the same vertical person-box bounds used by the drawing pass."""
+    h = lay.box_height
+    base = pos.y - h / 2 + .10 * h
+    life = .9 * h
+    ends = [number(row, 'last_' + side) for side in ('h', 'm')]
+    births = [number(row, 'nasc_' + side) for side in ('h', 'm')]
+    ymax = max((v for v in ends if v is not None), default=year)
+    my = marriage_level(row, births, base, life, ymax, lay.max_age)
+    bounds = []
+    for side, birth, ending in zip(('h', 'm'), births, ends):
+        if not row.get('id_' + side):
+            continue
+        if birth is None or ending is None:
+            low, high = undated_box_bounds(base, life, my, h)
+        else:
+            low = base + (ymax - ending) * life / lay.max_age
+            high = max(low + .001, base + (ymax - birth) * life / lay.max_age)
+        bounds.append((low, high))
+    return bounds
+
+
 def tree_top(rows, lay, visible, year):
     """Upper extent of visible person boxes, including unusually old spouses."""
     top = 0.
     seen = set()
+    last_generation = (visible + 1).bit_length() - 2
     for row, pos in zip(rows[:visible], lay.positions):
         key = couple_key(row)
         if key and key in seen:
             continue
         if key:
             seen.add(key)
-        h = lay.box_height
-        base = pos.y - .4 * h
-        life = .9 * h
-        ends = [number(row, 'last_' + side) for side in ('h', 'm')]
-        ymax = max((v for v in ends if v is not None), default=year)
-        for side, ending in zip(('h', 'm'), ends):
-            if not row.get('id_' + side):
-                continue
-            birth = number(row, 'nasc_' + side)
-            if birth is None or ending is None:
-                high = base + life
-            else:
-                low = base + (ymax - ending) * life / lay.max_age
-                high = max(low + .001, base + (ymax - birth) * life / lay.max_age)
+        sides = (side for side in ('h', 'm') if row.get('id_' + side))
+        for side, (_, high) in zip(sides, person_box_bounds(row, pos, lay, year)):
+            if pos.generation == last_generation and has_known_parent(row, side):
+                high += 1.14 * ancestry_marker_size(lay.width_at(pos.generation))
             top = max(top, high)
     return top
 
@@ -1202,10 +1421,10 @@ def tree_geometry(rows, lay, visible, year):
         target_display = canonical.get(targetkey, target)
         if target_display >= visible:
             continue
-        statuses = str(row.get('status') or '')
-        genders = str(row.get('genero') or '')
-        allowed = ('M', 'H') if side == 'h' else('F',)
-        matches = [j for j, (st, sx) in enumerate(zip(statuses, genders)) if st.lower() == 'a' and sx.upper() in allowed]
+        # Identify the actual descendant by ID, not by recorded gender.
+        # Repeated pairs may lead to different children in different slots.
+        target_id = rows[target]['id_' + side]
+        matches = [j for j, pid in enumerate(row.get('child_ids', [])) if pid == target_id]
         # Never draw a speculative connection from an incorrect child.
         if len(matches) != 1 or matches[0] not in geo[i].anchors:
             raise ValueError(f'Invalid direct-ancestor child in slot {i+1} ({side}).')
@@ -1373,7 +1592,7 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
     rows = payload['couples']
     n = payload['visible_generations']
     opts = visual_options(options)
-    lay = layout_for(rows, n, opts)
+    lay = layout_for(rows, n, opts, payload.get('reference_year'))
     w = min(width, height * ASPECT) if fit_preview else width
     h = w / ASPECT if fit_preview else height
     cr.save()
@@ -1388,7 +1607,8 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
         # Reserve an independent title band. Fit the complete title instead
         # of abbreviating the names, and uniformly shrink the tree only if
         # its actual highest visible box would encroach on that band.
-        title_painter = Painter(cr, w, h, pango, opts)
+        family = resolve_font_family(opts['font_family'], pango)
+        title_painter = Painter(cr, w, h, pango, opts, font_family=family)
         title = root_title(rows[0])
         title_size = min(16 * opts['title_font_factor'], .10 * h / title_painter.scale)
         if opts['show_title']:
@@ -1422,12 +1642,13 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
         p = Painter(cr, tw, th, pango, opts, dot_scale=.42, hit_regions=hit_regions,
                     hit_offset=((width - w) / 2 + tx, (height - h) / 2 + ty),
                     line_scale=generation_line_scale(n - 1),
-                    hit_clip=(-tx, band - ty, w - tx, h - ty))
+                    hit_clip=(-tx, band - ty, w - tx, h - ty), font_family=family)
         try:
             for i in drawn:
                 pos = lay.positions[i]
                 couple(p, rows[i], pos.x, pos.y, lay.width_at(pos.generation),
-                       lay.box_height, lay, year, True, generation=pos.generation)
+                       lay.box_height, lay, year, True, generation=pos.generation,
+                       top_generation=pos.generation == n - 1)
             for points, side, size in edges:
                 p.arrow(points, arrival_side=side, target_size=size)
         finally:
@@ -1472,17 +1693,20 @@ def _paper_catalog():
 PAPER_PRESETS, PAPER_LABELS = _paper_catalog()
 # Preserve the dimensions of old saved A6/A7 profiles without listing them.
 _RETIRED_PAPER_SIZES = {'A6': (105., 148.), 'A7': (74., 105.)}
-SCREEN_PRESETS = {'Standard': (1920, 1080), 'High': (3840, 2160),
-                  'Very high': (7680, 4320), 'Ultra high': (12288, 6912)}
-# Preserve previously saved resolutions, including retired presets.
+# Fixed 16 x 9 inch canvas; raster density controls its pixel dimensions.
+SCREEN_MM = (16 * 25.4, 9 * 25.4)
+MIN_DPI, MAX_DPI, DEFAULT_DPI = 200, 1200, 300
+# Legacy pixel presets are used only to migrate existing preferences.
 LEGACY_SCREEN_WIDTHS = {'HD': 1280, 'Full HD': 1920, 'QHD': 2560,
-                        '4K': 3840, '8K': 7680}
+                        '4K': 3840, '8K': 7680, 'Standard': 1920,
+                        'High': 3840, 'Very high': 7680, 'Ultra high': 12288}
 DEFAULT_EXPORT = {'mode': 'paper', 'paper': 'A3',
-                  'screen': 'Very high', 'screen_width': 7680, 'unit': 'mm', 'width': 420., 'height': 297.,
-                  'dpi': 600, 'file_type': 'png', 'jpeg_quality': 95,
+                  'unit': 'mm', 'width': 420., 'height': 297.,
+                  'dpi': DEFAULT_DPI, 'file_type': 'png', 'jpeg_quality': 95,
                   'font_factor': 1.0}
-# Cairo image surface coordinate limit; memory availability is checked by Cairo.
+# Cairo image surface coordinate limit; actual allocation also depends on memory.
 MAX_SIDE = 32767
+LARGE_IMAGE_PIXELS = 64_000_000
 
 
 def page_dimensions(raw):
@@ -1492,16 +1716,7 @@ def page_dimensions(raw):
         w, h = PAPER_PRESETS[raw['paper']]
         return max(w, h), min(w, h), 'mm'
     if mode == 'screen':
-        preset = raw['screen']
-        if preset in SCREEN_PRESETS:
-            w = float(SCREEN_PRESETS[preset][0])
-        elif preset == 'custom':
-            w = float(raw['screen_width'])
-        else:
-            raise ValueError(_('Choose a valid image resolution.'))
-        if not math.isfinite(w) or w != round(w) or w <= 0:
-            raise ValueError(_('Enter a positive whole-pixel screen width.'))
-        return int(w), round(w * 9 / 16), 'px'
+        return SCREEN_MM[0], SCREEN_MM[1], 'mm'
     if mode == 'custom' and raw['unit'] in ('mm', 'px'):
         w, h = float(raw['width']), float(raw['height'])
         if all(math.isfinite(v) and v > 0 for v in (w, h)):
@@ -1516,24 +1731,27 @@ def export_name_suffix(raw):
     if raw['mode'] == 'paper':
         import re
         return re.sub(r'[^\w-]+', '_', raw['paper']).strip('_')
+    if raw['mode'] == 'screen' and raw.get('file_type') != 'pdf':
+        w, h, _dpi = export_dimensions(raw)
+        return f'{w}x{h}px'
     w, h, unit = page_dimensions(raw)
     return f'{w:g}x{h:g}{unit}'
 
 
 def max_dpi(w, h):
     """Calculate the DPI ceiling implied by the supported raster side length."""
-    return min(1200, math.floor(min(MAX_SIDE / w, MAX_SIDE / h) * 25.4))
+    return min(MAX_DPI, math.floor(min(MAX_SIDE / w, MAX_SIDE / h) * 25.4))
 
 
 def export_dimensions(raw):
     """Resolve physical or pixel dimensions to a raster width, height and DPI."""
     w, h, unit = page_dimensions(raw)
-    # Pixel dimensions are authoritative in screen/pixel modes. 96 DPI is
+    # Pixel dimensions are authoritative in custom pixel mode. 96 DPI is
     # conventional metadata only, not a setting that affects the image.
     dpi = int(raw['dpi']) if unit == 'mm' else 96
     if unit == 'mm':
-        if not 72 <= dpi <= 1200:
-            raise ValueError(_('Resolution must be between 72 and 1200 DPI.'))
+        if not MIN_DPI <= dpi <= MAX_DPI:
+            raise ValueError(_('Resolution must be between 200 and 1200 DPI.'))
         limit = max_dpi(w, h)
         if dpi > limit:
             raise ValueError(_('Maximum resolution for this page: {dpi} DPI ({pixels} px per side).').format(dpi=limit, pixels=MAX_SIDE))
@@ -1544,13 +1762,23 @@ def export_dimensions(raw):
     return w, h, dpi
 
 
+def custom_unit_scale(file_type, dpi):
+    """Pixels per millimetre for custom size conversion in the export dialog.
+
+    PDF uses the same fixed 96 px/in convention as pdf_dimensions; raster
+    conversion uses the selected physical resolution.
+    """
+    return (96 if file_type == 'pdf' else dpi) / 25.4
+
+
 def pdf_dimensions(raw):
     """Resolve the chosen page dimensions to PDF points."""
     w, h, unit = page_dimensions(raw)
-    # A screen-shaped vector PDF has no DPI; 96 px/in is only the conversion
+    # A custom pixel-sized vector PDF has no DPI; 96 px/in is only the conversion
     # convention for its physical page size.
     if unit == 'px':
-        w, h = w * 25.4 / 96, h * 25.4 / 96
+        scale = custom_unit_scale('pdf', None)
+        w, h = w / scale, h / scale
     if not all(math.isfinite(v) and 1 <= v <= 5080 for v in (w, h)):
         raise ValueError(_('PDF dimensions must be between 1 and 5080 mm.'))
     return w * 72 / 25.4, h * 72 / 25.4
@@ -1593,19 +1821,25 @@ def export_options(raw=None):
                 w, h = _RETIRED_PAPER_SIZES[result['paper']]
                 result.update(mode='custom', unit='mm', width=max(w, h), height=min(w, h))
             result['paper'] = DEFAULT_EXPORT['paper']
-        if result['screen'] in LEGACY_SCREEN_WIDTHS:
-            w = raw.get('screen_width', LEGACY_SCREEN_WIDTHS[result['screen']])
-            result['screen_width'] = w
-            result['screen'] = next((k for k, v in SCREEN_PRESETS.items() if v[0] == w), 'custom')
-        elif result['screen'] in SCREEN_PRESETS:
-            result['screen_width'] = SCREEN_PRESETS[result['screen']][0]
-        if result['paper'] not in PAPER_PRESETS or result['screen'] not in (*SCREEN_PRESETS, 'custom') or result['unit'] not in ('mm', 'px'):
+        # Migrate screen presets to a density on the new 16-inch canvas.
+        if result['mode'] == 'screen' and 'screen' in raw:
+            preset = raw['screen']
+            w = LEGACY_SCREEN_WIDTHS.get(preset, raw.get('screen_width'))
+            if w is not None:
+                result['dpi'] = round(float(w) / 16)
+        result['dpi'] = max(MIN_DPI, min(MAX_DPI, int(result['dpi'])))
+        if result['paper'] not in PAPER_PRESETS or result['unit'] not in ('mm', 'px'):
             raise ValueError('Invalid preset.')
         # Migrate saved custom portrait dimensions to landscape.
         if result['mode'] == 'custom':
             w, h = float(result['width']), float(result['height'])
             if w < h:
                 result['width'], result['height'] = h, w
+        w, h, unit = page_dimensions(result)
+        if result['file_type'] != 'pdf' and unit == 'mm':
+            limit = max_dpi(w, h)
+            if limit >= MIN_DPI:
+                result['dpi'] = min(result['dpi'], limit)
         validate_export(result)
         return result
     except (ValueError, TypeError, KeyError, OverflowError):
@@ -1653,10 +1887,10 @@ def export_png(filename, payload, pango=None, options=None, export=None):
         os.close(fd)
         pixbuf = Gdk.pixbuf_get_from_surface(surface, 0, 0, width, height)
         if pixbuf is None:
-            raise MemoryError("Could not allocate PNG pixel buffer.")
+            raise MemoryError(_("Could not allocate PNG pixel buffer."))
         density = str(dpi)
         if not pixbuf.savev(tmp, 'png', ['x-dpi', 'y-dpi'], [density, density]):
-            raise RuntimeError("PNG encoding failed.")
+            raise RuntimeError(_("PNG encoding failed."))
         os.replace(tmp, filename)
         tmp = None
     finally:
@@ -1726,7 +1960,7 @@ LEGEND_STATES = (
     ('s', MALE, _('Alive or died with no recorded descendants')),
     ('c', FEMALE, _('With partner but no recorded descendants')),
     ('g', FEMALE, _('With recorded descendants')),
-    ('a', MALE, _('Direct ancestor (arrow to the next couple)')),
+    ('a', MALE, _('Direct ancestor (connecting arrow)')),
 )
 
 
@@ -1767,6 +2001,8 @@ def paint_legend(cr, width, height, pango=None, options=None):
         bottom, mt, ft = .58, .89, .84
         p.rect(left, bottom, mid - left, mt - bottom, male, rounded=True)
         p.rect(mid, bottom, right - mid, ft - bottom, female, rounded=True)
+        ancestry_marker(p, .39, mt, right - left, scale=2.0, equilateral=True)
+        p.text(.43, .900, _('Known biological parent(s)'), 12, 'left', .55)
         wedding, divorce = .765, .64
         p.line([(left, wedding), (right, wedding)], lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
         p.line([(left, divorce), (right, divorce)], dashed=True, lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
@@ -1801,12 +2037,18 @@ def paint_legend(cr, width, height, pango=None, options=None):
         p.line([(.225, .548), (.32, .58)], lw=.65)
         # One tick per other marriage: above/below the current wedding.
         # Explain the marks even when they are disabled in the tree settings.
-        for yy, label in ((.805, _('Previous marriage')), (.69, _('Subsequent marriage'))):
+        for yy, label in ((wedding + .032, _('Previous marriage')),
+                          (wedding - .032, _('Subsequent marriage'))):
             p.line([(right, yy), (right - (right - left) * .025, yy)])
-            p.line([(right + .007, yy), (.735, yy)], lw=.55)
-            p.text(.855, yy, label, 12, max_width=.24)
+            p.line([(right + .007, yy), (.729, yy)], lw=.55)
+            p.text(.738, yy, label, 12, 'left', max_width=.25)
+        # Match the CFT child strip: equal pitch and glyph width, centred
+        # on the couple rather than on a fixed starting position.
+        child_width = .043 * .85
+        child_height = .038 * .85
         for j, (state, color, _label) in enumerate(states):
-            legend_child(p, .315 + j * .05, .542, .043, .038, state, color)
+            cx = mid + (j - (len(states) - 1) / 2) * child_width
+            legend_child(p, cx, bottom - child_height, child_width, child_height, state, color)
         # The original example shows the whole couple first and the individual
         # child statuses below it, in the same order as the child strip.
         # The color key applies to both spouses and children. Equal squares.
@@ -1817,19 +2059,18 @@ def paint_legend(cr, width, height, pango=None, options=None):
         p.text(.12, .442, _('Children'), 15, 'left')
         for j, (state, color, label) in enumerate(states):
             y = .399 - j * .047
-            height = .029
+            height = .029 * .85
             # Center each example within its row, including its triangle.
             used = height * (.33 if state == 'n' else CHILD_BAR_FRACTIONS[state])
             base = y - height + used / 2
             if state in ('a', 'g', 'c'):
                 base += height * .28 / 2
-            legend_child(p, .095, base, .037, height, state, color)
+            legend_child(p, .095, base, .037 * .85, height, state, color)
             if state == 'a':
                 tip = base - height * .28
                 p.arrow([(.095, tip), (.105, tip - .013), (.145, tip - .011)])
             p.text(.16, y, label, 14, 'left', .81)
-        p.text(.05, .055, _('Dotted endpoint: missing date estimated for drawing.'), 12, 'left')
-        p.text(.05, .033, _('Date prefixes: ~ estimated, < before, > after, ? unknown.'), 12, 'left')
-        p.text(.05, .011, _('Dashed empty box: insufficient dates; one edge tick per other marriage.'), 12, 'left')
+        p.text(.05, .055, _('Date prefixes: ~ estimated, < before, > after, ? unknown.'), 12, 'left')
+        p.text(.05, .033, _('Dashed empty box: insufficient dates; one edge tick per other marriage.'), 12, 'left')
     finally:
         cr.restore()

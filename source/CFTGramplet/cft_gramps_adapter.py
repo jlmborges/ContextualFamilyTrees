@@ -21,6 +21,43 @@ Converts event dates and family relationships into the compact format used
 by preprocessing, retaining Gramps handles for interactive record lookup.
 """
 from dataclasses import replace
+from time import perf_counter
+import cProfile
+import io
+import os
+import pstats
+import tempfile
+from collections import deque
+
+# Developer-only snapshot profiling; enable alongside CFT_PERFORMANCE when needed.
+PROFILE_SNAPSHOT = os.environ.get("CFT_PROFILE_SNAPSHOT", "0") == "1"
+_DIAGNOSTIC_LINES = deque(maxlen=256)
+DIAGNOSTIC_PATH = os.path.join(
+    r"C:\temp" if os.name == "nt" else tempfile.gettempdir(),
+    "cft_performance.log",
+)
+
+
+def diagnostic_print(message, *, end="\n", flush=True):
+    """Keep console output and buffer a copy for writing after the first draw."""
+    _DIAGNOSTIC_LINES.append(str(message) + end)
+    print(message, end=end, flush=flush)
+
+
+def flush_diagnostics():
+    """Write after timing is captured; logging errors must not break CFT."""
+    if not _DIAGNOSTIC_LINES:
+        return
+    try:
+        os.makedirs(os.path.dirname(DIAGNOSTIC_PATH), exist_ok=True)
+        with open(DIAGNOSTIC_PATH, "a", encoding="utf-8") as stream:
+            stream.write("".join(_DIAGNOSTIC_LINES))
+        _DIAGNOSTIC_LINES.clear()
+    except OSError as exc:
+        print(f"[CFT log] Unable to write {DIAGNOSTIC_PATH}: {exc}", flush=True)
+        return
+    print(f"[CFT log] {DIAGNOSTIC_PATH}", flush=True)
+
 
 from gramps.gen.lib import Date, EventType, EventRoleType, Person, FamilyRelType, ChildRefType
 from gramps.gen.utils.db import get_birth_or_fallback, get_death_or_fallback
@@ -168,6 +205,105 @@ def life_event_dates(db, person):
     return dates
 
 
+class ReadMetrics:
+    """Opt-in diagnostics for one scene rebuild (no change to caching)."""
+
+    def __init__(self):
+        self.started = perf_counter()
+        self.snapshot_reused = None
+        self.snapshot_profile = None
+        self.snapshot_seconds = 0.0
+        self.preprocessing_seconds = 0.0
+        self.snapshot_people = 0
+        self.snapshot_families = 0
+        self.data = {kind: {'calls': 0, 'handles': set(), 'seconds': 0.0,
+                            'cache_hits': 0, 'lookups': 0}
+                     for kind in ('person', 'family', 'event', 'has_person', 'has_family', 'has_event')}
+
+    def fetch(self, kind, getter, handle):
+        entry = self.data[kind]
+        entry['calls'] += 1
+        entry['handles'].add(handle)
+        start = perf_counter()
+        try:
+            return getter(handle)
+        finally:
+            entry['seconds'] += perf_counter() - start
+
+    def lookup(self, kind, hit):
+        entry = self.data[kind]
+        entry['lookups'] += 1
+        entry['cache_hits'] += int(hit)
+
+    def report(self, generations, scenes):
+        elapsed = perf_counter() - self.started
+        cache = {True: 'hit', False: 'miss', None: 'not reached'}[self.snapshot_reused]
+        lines = [f'[CFT performance] ancestors={generations}; scenes={scenes}; '
+                 f'snapshot_cache={cache}; rebuild={elapsed * 1000:.3f} ms',
+                 f'  snapshot={self.snapshot_seconds * 1000:.3f} ms; '
+                 f'snapshot_people={self.snapshot_people}; snapshot_families={self.snapshot_families}; '
+                 f'preprocessing={self.preprocessing_seconds * 1000:.3f} ms; '
+                 f'other_rebuild={(elapsed - self.snapshot_seconds - self.preprocessing_seconds) * 1000:.3f} ms']
+        for kind, entry in self.data.items():
+            distinct = len(entry['handles'])
+            name = (f'{kind}_handle' if kind.startswith('has_')
+                    else f'get_{kind}_from_handle')
+            line = (f'  {name}: calls={entry["calls"]}; '
+                    f'distinct={distinct}; repeated={entry["calls"] - distinct}; '
+                    f'time={entry["seconds"] * 1000:.3f} ms')
+            if kind in ('person', 'family'):
+                line += (f'; reader_lookups={entry["lookups"]}; '
+                         f'reader_cache_hits={entry["cache_hits"]}')
+            lines.append(line)
+        diagnostic_print('\n'.join(lines), flush=True)
+        if self.snapshot_profile is not None:
+            self.report_snapshot_profile()
+
+    def report_snapshot_profile(self):
+        """Print profiling data after capturing the rebuild elapsed time."""
+        output = io.StringIO()
+        stats = pstats.Stats(self.snapshot_profile, stream=output).strip_dirs()
+        output.write('\n[CFT profile] SNAPSHOT: cumulative time (includes subcalls)\n')
+        stats.sort_stats('cumulative').print_stats(18)
+        output.write('\n[CFT profile] SNAPSHOT: self time (excludes subcalls)\n')
+        stats.sort_stats('time').print_stats(15)
+        output.write('\n[CFT profile] SNAPSHOT: selected database and adapter functions\n')
+        stats.sort_stats('cumulative').print_stats(
+            r'\((?:get_(?:person|family|event)_from_handle|has_(?:person|family|event)_handle|'
+            r'get_birth_or_fallback|get_death_or_fallback|event_from_ref|event_date|'
+            r'vital_event|life_event_dates|normalized_date|to_calendar|read_person|'
+            r'read_union|biological_links|biological_parents)\)$')
+        diagnostic_print(output.getvalue(), end='', flush=True)
+
+
+class MeasuredDatabase:
+    """Forward reads without caching, including calls by Gramps' vital-event helpers."""
+
+    def __init__(self, db, metrics):
+        self._db = db
+        self._metrics = metrics
+
+    def __getattr__(self, name):
+        return getattr(self._db, name)
+
+    def get_person_from_handle(self, handle):
+        return self._metrics.fetch('person', self._db.get_person_from_handle, handle)
+
+    def has_person_handle(self, handle):
+        return self._metrics.fetch('has_person', self._db.has_person_handle, handle)
+
+    def get_family_from_handle(self, handle):
+        return self._metrics.fetch('family', self._db.get_family_from_handle, handle)
+
+    def has_family_handle(self, handle):
+        return self._metrics.fetch('has_family', self._db.has_family_handle, handle)
+
+    def get_event_from_handle(self, handle):
+        return self._metrics.fetch('event', self._db.get_event_from_handle, handle)
+
+    def has_event_handle(self, handle):
+        return self._metrics.fetch('has_event', self._db.has_event_handle, handle)
+
 class ScopedReader:
     """Follow Gramps handles for one active person's CFTs, not the whole tree.
 
@@ -176,8 +312,9 @@ class ScopedReader:
     inspected to classify biological parentage and descendant status.
     """
 
-    def __init__(self, db):
-        self.db = db
+    def __init__(self, db, metrics=None):
+        self.db = MeasuredDatabase(db, metrics) if metrics is not None else db
+        self.metrics = metrics
         self.persons = {}
         self.families = {}
         self.family_data = {}
@@ -186,15 +323,25 @@ class ScopedReader:
         self.warnings = []
 
     def person(self, handle):
-        if handle not in self.persons:
-            self.persons[handle] = (self.db.get_person_from_handle(handle)
-                                    if handle and self.db.has_person_handle(handle) else None)
+        hit = handle in self.persons
+        if self.metrics is not None:
+            self.metrics.lookup('person', hit)
+        if not hit:
+            if handle and self.db.has_person_handle(handle):
+                self.persons[handle] = self.db.get_person_from_handle(handle)
+            else:
+                self.persons[handle] = None
         return self.persons[handle]
 
     def family(self, handle):
-        if handle not in self.families:
-            self.families[handle] = (self.db.get_family_from_handle(handle)
-                                     if handle and self.db.has_family_handle(handle) else None)
+        hit = handle in self.families
+        if self.metrics is not None:
+            self.metrics.lookup('family', hit)
+        if not hit:
+            if handle and self.db.has_family_handle(handle):
+                self.families[handle] = self.db.get_family_from_handle(handle)
+            else:
+                self.families[handle] = None
         return self.families[handle]
 
     def person_id(self, handle):
@@ -265,7 +412,10 @@ class ScopedReader:
                                           if f and m and f != m))
             if len(complete) > 1:
                 self.warnings.append(f'{person.get_gramps_id()}: multiple biological parental couples; one selected')
-            self.parents[handle] = (complete[0] if complete else ('', ''),
+            # Prefer complete biological parentage; otherwise keep the first
+            # recorded partial pair. Never combine unrelated partial records.
+            partial = next(((f, m) for f, m in biological if bool(f) != bool(m)), ('', ''))
+            self.parents[handle] = (complete[0] if complete else partial,
                                     tuple(dict.fromkeys(biological)))
         return self.parents[handle]
 
@@ -312,41 +462,67 @@ class ScopedReader:
                     self.warnings.append(f'{pid}: repeated union with {partner}; combined')
         return p
 
-    def read(self, active, generations):
-        """Collect all complete root couples and the auxiliary generation."""
-        from collections import deque
+    def root_families(self, active):
+        """Prefer the person's own complete unions; otherwise their biological parents."""
         self.persons[active.handle] = active
-        queue = deque()
+        roots = []
         for fh in active.get_family_handle_list():
             family = self.family(fh)
             if family is None:
                 continue
+            father, mother = family.get_father_handle(), family.get_mother_handle()
+            if (father and mother and father != mother and active.handle in (father, mother)
+                    and self.person(father) is not None and self.person(mother) is not None):
+                roots.append(fh)
+        if roots:
+            return roots, None
+        (father, mother), _ = self.biological_parents(active.handle)
+        if father and mother and father != mother:
+            order = dict.fromkeys([active.get_main_parents_family_handle(),
+                                   *active.get_parent_family_handle_list()])
+            for fh in order:
+                if (father, mother) in self.biological_links(fh).get(active.handle, ()):
+                    return [fh], active.get_gramps_id()
+        return [], None
+
+    def read(self, active, generations):
+        """Collect complete root couples and known ancestors, including partial pairs."""
+        roots, focus_id = self.root_families(active)
+        queue = deque()
+        for fh in roots:
+            family = self.family(fh)
             self.family_record(fh)
             queue.append((family.get_father_handle(), family.get_mother_handle(), generations))
         required = set()
         visited = set()
         while queue:
             father, mother, remaining = queue.popleft()
-            if not father or not mother or remaining < 1:
+            if remaining < 1:
                 continue
-            if self.person(father) is None or self.person(mother) is None:
+            father = father if self.person(father) is not None else ''
+            mother = mother if self.person(mother) is not None else ''
+            if not (father or mother):
                 continue
             key = (father, mother, remaining)
             if key in visited:
                 continue
             visited.add(key)
-            required.update((father, mother))
-            unions = dict.fromkeys([*self.person(father).get_family_handle_list(),
-                                    *self.person(mother).get_family_handle_list()])
+            handles = tuple(h for h in (father, mother) if h)
+            required.update(handles)
+            unions = dict.fromkeys(fh for handle in handles
+                                   for fh in self.person(handle).get_family_handle_list())
             for fh in unions:
+                # In a partial pair the other family member may be absent
+                # or may be a non-biological parent. Match biological links.
                 family = self.family(fh)
-                if family is None or (family.get_father_handle(), family.get_mother_handle()) != (father, mother):
+                if family is None or (father and mother and
+                        (family.get_father_handle(), family.get_mother_handle()) != (father, mother)):
                     continue
                 for child, pairs in self.biological_links(fh).items():
                     if (father, mother) in pairs:
                         required.add(child)
             if remaining > 1:
-                for handle in (father, mother):
+                for handle in handles:
                     (f, m), _ = self.biological_parents(handle)
                     queue.append((f, m, remaining - 1))
         # Stable ordering for equal or missing child birth dates.
@@ -354,12 +530,18 @@ class ScopedReader:
         for handle in sorted(required):
             p = self.read_person(handle)
             people[p['id']] = p
-        return people, self.family_data, self.warnings
+        return people, self.family_data, self.warnings, (tuple(roots), focus_id)
 
 
-def snapshot(db, person, generations):
+def snapshot(db, person, generations, metrics=None):
     """Return the bounded, read-only snapshot for an active person."""
-    return ScopedReader(db).read(person, generations)
+    if metrics is None or not PROFILE_SNAPSHOT:
+        return ScopedReader(db, metrics).read(person, generations)
+    # Profile only a real snapshot read, never a cache hit. runcall disables
+    # profiling even if the original reader raises an exception.
+    profile = cProfile.Profile()
+    metrics.snapshot_profile = profile
+    return profile.runcall(lambda: ScopedReader(db, metrics).read(person, generations))
 
 
 class SnapshotCache:
@@ -390,15 +572,18 @@ class SnapshotCache:
         if self._db is db:
             self._data = None
 
-    def get(self, db, person, generations):
+    def get(self, db, person, generations, metrics=None):
         """Read lazily; reuse data until records or name formats change."""
         self.select(db)
         name_format = (displayer.get_default_format(),
                        tuple(displayer.get_name_format(only_active=False)))
         scope = (person.handle, generations)
-        if self._data is None or self._name_format != name_format or self._scope != scope:
+        reuse = not (self._data is None or self._name_format != name_format or self._scope != scope)
+        if metrics is not None:
+            metrics.snapshot_reused = reuse
+        if not reuse:
             self._data = None
-            self._data = snapshot(db, person, generations)
+            self._data = snapshot(db, person, generations, metrics)
             self._scope = scope
             self._name_format = name_format
         return self._data

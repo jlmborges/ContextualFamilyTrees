@@ -1,13 +1,13 @@
 [
-{
-"n": "\u00c1rboles geneal\u00f3gicos contextuales",
-"i": "CFTGramplet",
-"t": 10,
-"d": "\u00c1rboles geneal\u00f3gicos contextuales - persona activa, c\u00f3nyuges y sus familias de origen",
-"v": "0.9.0",
-"g": "6.0",
-"s": 2,
-"z": "CFTGramplet.addon.tgz",
-"h": "https://pages.up.pt/~up211706/cft/contextual-family-tree.html"
-}
+  {
+    "n": "Árboles genealógicos contextuales",
+    "i": "CFTGramplet",
+    "t": 10,
+    "d": "Árboles genealógicos contextuales - persona activa, cónyuges y sus familias de origen",
+    "v": "0.9.1",
+    "g": "6.0",
+    "s": 2,
+    "z": "CFTGramplet.addon.tgz",
+    "h": "https://github.com/jlmborges/ContextualFamilyTrees/blob/main/source/CFTGramplet/Help.md"
+  }
 ]

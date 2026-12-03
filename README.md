@@ -1,6 +1,6 @@
 # Contextual Family Trees (CFT)
 
-**Gramps gramplet · Version 0.9.0 · Beta**
+**Gramps gramplet · Version 0.9.1 · Beta**
 
 Contextual Family Trees (CFT) is a genealogical visualization design that reveals the family context of ancestors, including their lifespans, marriages and children, rather than showing only ancestral relationships.
 
@@ -23,13 +23,14 @@ The CFT Gramplet brings this design into [Gramps](https://gramps-project.org/) a
 | `gramps60/` | Distribution files for Gramps 6.0 |
 | `gramps61/` | Distribution files for Gramps 6.1 |
 
-The project is currently in beta. The source code is under active development and the packaged add-ons may lag behind it. The current development version is being tested with Gramps 6.0.8; compatibility with Gramps 5.2 and 6.1 has not yet been confirmed.
+The project is currently in beta. The source code and packaged add-ons are updated together for each release. The Gramplet has been tested with Gramps 6.0.8; compatibility with Gramps 5.2 and 6.1 has not yet been confirmed.
 
 ## Documentation
 
 - [Gramplet overview and installation](source/CFTGramplet/README.md)
 - [User guide (English)](source/CFTGramplet/Help.md)
 - [User guide (Portuguese)](source/CFTGramplet/Help-pt_PT.md)
+- [What's New — Release History](source/CFTGramplet/WHATS_NEW.md)
 - [Development notes](source/CFTGramplet/DEVELOPMENT.md)
 
 ## Research reference
