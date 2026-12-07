@@ -32,7 +32,7 @@ from cft_cairo_renderer import visual_options, export_options
 MIN_GENERATIONS = 1
 MAX_GENERATIONS = 6
 DEFAULT_GENERATIONS = 2
-VISUAL_SCHEMA = 3
+VISUAL_SCHEMA = 4
 
 
 def normalize(raw):
@@ -67,6 +67,13 @@ def normalize(raw):
                     # A legacy 1.0 cannot be distinguished from an explicit 1.0.
                     visual['arrowhead_factor'] = (1.0 if old_factor == 1.0 else
                                                    max(.5, min(3., old_factor)) / 1.5)
+            except (ValueError, TypeError, OverflowError):
+                pass
+        if schema < 4 and 'annotation_anchor_y' in visual:
+            try:
+                old_y = float(visual['annotation_anchor_y'])
+                if math.isfinite(old_y):
+                    visual['annotation_anchor_y'] = 100. - max(0., min(100., old_y))
             except (ValueError, TypeError, OverflowError):
                 pass
     return dict(generations=generations, visual_schema=VISUAL_SCHEMA,

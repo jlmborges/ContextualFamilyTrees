@@ -23,6 +23,7 @@ computations live in separate modules.
 """
 import os
 import logging
+from contextlib import nullcontext
 from time import perf_counter
 
 # Developer-only instrumentation. Normal use must not measure or log performance.
@@ -57,9 +58,9 @@ if _plugin_dir not in sys.path:
     sys.path.insert(0, _plugin_dir)
 from cft_viewport import Viewport
 from cft_preferences import PREFERENCES, MIN_GENERATIONS, MAX_GENERATIONS
-from cft_preprocessing import compute, marriage_date_key
+from cft_preprocessing import compute
 from cft_gramps_adapter import (SNAPSHOTS, ReadMetrics, MeasuredDatabase,
-                                diagnostic_print, flush_diagnostics, PROFILE_SNAPSHOT, ScopedReader)
+                                diagnostic_print, flush_diagnostics, phase_trace, PROFILE_SNAPSHOT, ScopedReader)
 from cft_person_details import details
 from cft_cairo_renderer import (paint, hit_person, layout_for, visual_options, DEFAULT_OPTIONS,
                                 paint_legend, export_file, export_options, validate_export, ASPECT, display_name,
@@ -325,13 +326,24 @@ class CFTGramplet(Gramplet):
         self._preview_perf = None
         self._read_preferences(PREFERENCES.snapshot())
         self.cft_results = {}
+        self._root_choices = {}  # displayed family ID -> Gramps family handle
+        self._root_context = None  # database and active-person handle
+        self._menu_context = None  # retained through a deferred refresh
+        self._menu_fid = None
+        self._menu_cache = {}  # family ID -> choices for its two partners
         self._building = False
         self._disposed = False
         self._timer = None
+        self._job = None
+        self._job_source = None
+        self._progress_bars = []
         self._scene = None
         self._pending_record_view = None
         self._open_windows = {}  # window -> (zoom controller, canvas, status label)
-        self._refresh_idle = None
+        self._refresh_source = None
+        self._pending_reason = "host"
+        self._refresh_reason = "host"
+        self._refresh_revision = 0
         self._empty_message = _("Select a person in Gramps.")
         self.root_combo = Gtk.ComboBoxText()
         self.root_combo.connect("changed", self.root_changed)
@@ -373,6 +385,7 @@ class CFTGramplet(Gramplet):
                                          on_root=self.navigate_glyph)
         preview_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         preview_box.pack_start(self.preview_status, False, False, 0)
+        self._add_progress_bar(preview_box)
         preview_box.pack_start(self.preview_zoom.toolbar, False, False, 0)
         preview_box.pack_start(self.preview, True, True, 0)
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -446,6 +459,57 @@ class CFTGramplet(Gramplet):
             status.set_text(message)
             status.show()
 
+    def _add_progress_bar(self, box):
+        bar = Gtk.ProgressBar()
+        bar.set_no_show_all(True)
+        box.pack_start(bar, False, False, 0)
+        self._progress_bars.append(bar)
+        bar.connect("destroy", lambda widget: self._progress_bars.remove(widget))
+
+    def _stop_job(self):
+        if self._job_source is not None:
+            GLib.source_remove(self._job_source)
+            self._job_source = None
+        job, self._job = self._job, None
+        if job is not None and not job.gi_running:
+            job.close()
+        for bar in self._progress_bars:
+            bar.hide()
+
+    def _begin_job(self, job):
+        self._stop_job()
+        self._job = job
+        for bar in self._progress_bars:
+            bar.set_fraction(0.0)
+            bar.pulse()
+            bar.show()
+        self._job_source = GLib.idle_add(self._advance_job)
+
+    def _advance_job(self):
+        job = self._job
+        deadline = perf_counter() + .012
+        try:
+            while True:
+                progress = next(job)
+                if perf_counter() >= deadline:
+                    break
+        except StopIteration:
+            if self._job is job:
+                self._job_source = None
+                self._stop_job()
+            return False
+        except Exception:
+            if self._job is job:
+                self._job_source = None
+                self._stop_job()
+            raise
+        for bar in self._progress_bars:
+            if progress is None:
+                bar.pulse()
+            else:
+                bar.set_fraction(progress)
+        return True
+
     def _read_preferences(self, values):
         """Copy the shared settings without sharing mutable widget state."""
         self.generations = values['generations']
@@ -486,8 +550,7 @@ class CFTGramplet(Gramplet):
             self.generation_option.set_value(self.generations)
         if rebuild:
             self._pending_record_view = None
-            self._invalidate_preview()
-            self._request_refresh()
+            self._request_refresh("preferences")
         elif redraw:
             self.preview_zoom.hit_regions = []
             self.preview_zoom.cancel_interaction()
@@ -520,7 +583,7 @@ class CFTGramplet(Gramplet):
 
     def root_changed(self, widget):
         self.draw_button.set_sensitive(bool(widget.get_active_id()))
-        if not self._building:
+        if not self._building and self._refresh_source is None:
             self._pending_record_view = None
             self.schedule_preview()
 
@@ -533,7 +596,14 @@ class CFTGramplet(Gramplet):
         self.dbstate.disconnect(self._no_database_signal)
         if not PREFERENCES.instances:
             SNAPSHOTS.clear()
-        self._cancel_refresh_idle()
+        self._cancel_refresh()
+        self.cft_results.clear()
+        self._root_choices.clear()
+        self._root_context = None
+        self._menu_context = None
+        self._menu_fid = None
+        self._menu_cache.clear()
+        self._pending_record_view = None
         self.preview_zoom.cancel_interaction()
         for window in list(self._open_windows):
             window.destroy()
@@ -541,6 +611,7 @@ class CFTGramplet(Gramplet):
 
     def _invalidate_preview(self):
         """Cancel pending drawing work and invalidate stale click targets."""
+        self._stop_job()
         if self._timer is not None:
             GLib.source_remove(self._timer)
             self._timer = None
@@ -559,7 +630,7 @@ class CFTGramplet(Gramplet):
             started = perf_counter() if startup is not None or preview_perf is not None else None
             outcome = "first_draw"
             try:
-                self.preview_zoom.paint(cr, self._scene, self.visual)
+                self._run_phase("preview-paint", self.preview_zoom.paint, cr, self._scene, self.visual)
             except Exception as exc:
                 outcome = "draw_failed"
                 self._show_preview_status(_("CFT drawing failed: {error}").format(error=f"{type(exc).__name__}: {exc}"))
@@ -582,37 +653,67 @@ class CFTGramplet(Gramplet):
                         flush_diagnostics()
         return False
 
-    def schedule_preview(self):
+    def schedule_preview(self, delay=True):
         """Schedule a fresh scene preview after selection changes settle."""
         if self._disposed:
             return
         self._invalidate_preview()
         fid = self.root_combo.get_active_id()
-        if not self.cft_results.get(fid):
+        if fid not in self._root_choices:
             self._pending_record_view = None
             self._show_preview_status(self._empty_message)
             return
         if PERFORMANCE_DIAGNOSTICS:
             self._preview_perf = dict(start=perf_counter(), wait=0.0, layout=0.0)
         self._show_preview_status(_("Preparing {cft_id}…").format(cft_id=fid))
-        self._timer = GLib.timeout_add(120, self._start_preview)
+        if delay:
+            self._timer = GLib.timeout_add(120, self._start_preview)
+        else:
+            self._timer = GLib.idle_add(self._start_preview)
 
     def _start_preview(self):
         """Activate the selected scene and restore a pending record view."""
         self._timer = None
-        if self._disposed:
-            return False
+        if not self._disposed:
+            self._begin_job(self._preview_steps())
+        return False
+
+    def _preview_steps(self):
         fid = self.root_combo.get_active_id()
-        scene = self.cft_results.get(fid)
-        if scene is None:
+        if self._refresh_source is not None or not self._root_is_current():
             return False
+        # Wait ends before any on-demand read, not after it.
+        if self._preview_perf is not None:
+            self._preview_perf['wait'] = perf_counter() - self._preview_perf['start']
+        scene = self.cft_results.get(fid)
+        if scene is None and fid in self._root_choices:
+            self._refresh_revision += 1
+            self._refresh_reason = "marriage"
+            metrics = ReadMetrics() if PERFORMANCE_DIAGNOSTICS else None
+            try:
+                with self._phase("rebuild"):
+                    yield from self._load_scene(fid, metrics)
+            except Exception as exc:
+                self._empty_message = _("CFT preprocessing error: {error}").format(error=f"{type(exc).__name__}: {exc}")
+                self._show_preview_status(self._empty_message)
+                self._preview_perf = None
+                return False
+            finally:
+                if metrics is not None:
+                    metrics.report(self.generations, int(fid in self.cft_results))
+                    flush_diagnostics()
+            scene = self.cft_results.get(fid)
+        if scene is None:
+            self._show_preview_status(self._empty_message)
+            return False
+        # Every selected couple has its own menu; cached returns need no read.
+        if fid != self._menu_fid:
+            self._set_root_menu(fid, self._menu_cache[fid])
         startup = self._startup
         preview_perf = self._preview_perf
         started = perf_counter() if startup is not None or preview_perf is not None else None
-        if preview_perf is not None:
-            preview_perf['wait'] = started - preview_perf['start']
         try:
-            layout_for(scene['couples'], scene['visible_generations'], self.visual, scene.get('reference_year'))
+            self._run_phase('layout', layout_for, scene['couples'], scene['visible_generations'], self.visual, scene.get('reference_year'))
         except Exception as exc:
             if started is not None:
                 elapsed = perf_counter() - started
@@ -683,7 +784,7 @@ class CFTGramplet(Gramplet):
         def draw(widget, cr):
             if self._scene is not None:
                 try:
-                    zoom.paint(cr, self._scene, self.visual)
+                    self._run_phase("window-paint", zoom.paint, cr, self._scene, self.visual)
                 except Exception as exc:
                     cr.set_source_rgb(.2, .2, .2)
                     cr.move_to(12, 24)
@@ -695,6 +796,7 @@ class CFTGramplet(Gramplet):
         status.set_no_show_all(True)
         status.set_line_wrap(True)
         panel.pack_start(status, False, False, 0)
+        self._add_progress_bar(panel)
         panel.pack_start(zoom.toolbar, False, False, 0)
         panel.pack_start(canvas, True, True, 0)
         panel.pack_start(self._paper_footer(), False, False, 0)
@@ -1197,7 +1299,7 @@ class CFTGramplet(Gramplet):
                 ('annotation_anchor_x', _('Anchor X (% from left)'),
                  _('Preferred horizontal position of the top-left corner; adjusted if needed to fit the plot.')),
                 # xgettext:no-python-format
-                ('annotation_anchor_y', _('Anchor Y (% from top)'),
+                ('annotation_anchor_y', _('Anchor Y (% from bottom)'),
                  _('Preferred vertical position of the top-left corner. Text moves up if needed to fit.'))),
                 start=2):
             anchor_label = Gtk.Label(label=label)
@@ -1537,29 +1639,46 @@ class CFTGramplet(Gramplet):
 
     def db_changed(self):
         """Reset database-scoped navigation and listen for relevant record changes."""
+        if self._disposed:
+            return
         db = self.dbstate.db
         SNAPSHOTS.select(db)
-        self._diagnostic_db = None
-        self._pending_record_view = None
-        self._cancel_refresh_idle()
-        for window in list(self._open_windows):
-            window.destroy()
+        self._reset_database_view()
         for entity in ("person", "family", "event", "place"):
             for action in ("add", "update", "delete", "rebuild"):
                 self.connect(db, f"{entity}-{action}", self._records_changed)
         # Refresh even when switching trees does not change the active person.
-        self._request_refresh(defer=True)
+        self._request_refresh("database")
 
     def _clear_snapshot(self, *_args):
         """Release shared data when Gramps closes the database."""
         SNAPSHOTS.clear()
+        if not self._disposed:
+            self._reset_database_view()
+
+    def _reset_database_view(self):
+        self._cancel_refresh()
         self._diagnostic_db = None
+        self._pending_record_view = None
+        self.cft_results.clear()
+        self._root_choices.clear()
+        self._root_context = None
+        self._menu_context = None
+        self._menu_fid = None
+        self._menu_cache.clear()
+        self._empty_message = _("No family tree open.")
+        for window in list(self._open_windows):
+            window.destroy()
+        self._invalidate_preview()
+        self.root_combo.remove_all()
+        self.draw_button.set_sensitive(False)
+        self._show_preview_status(self._empty_message)
 
     def active_changed(self, handle):
         pending = self._pending_record_view
         if pending is not None and pending['handle'] != handle:
             self._pending_record_view = None
-        self._request_refresh()
+        self._request_refresh("person")
 
     def _records_changed(self, *_args):
         """Preserve the sidebar viewport on record changes to the same root.
@@ -1577,101 +1696,160 @@ class CFTGramplet(Gramplet):
             if fid and handle and self._scene is self.cft_results.get(fid):
                 self._pending_record_view = dict(db=self.dbstate.db, handle=handle,
                     fid=fid, view=self.preview_zoom.view.capture())
-        self._request_refresh(defer=True)
+        self._request_refresh("records")
 
-    def _cancel_refresh_idle(self):
-        if self._refresh_idle is not None:
-            GLib.source_remove(self._refresh_idle)
-            self._refresh_idle = None
+    def _cancel_refresh(self):
+        if self._refresh_source is not None:
+            GLib.source_remove(self._refresh_source)
+            self._refresh_source = None
+        self._pending_reason = "host"
 
-    def _request_refresh(self, *_args, defer=False):
-        """Request updates, coalescing record signals before reading the database."""
+    def _request_refresh(self, reason):
+        """Read only the final selection after a short burst of GTK signals."""
         if self._disposed:
             return
-        if self._open_windows:
+        if self._refresh_source is None:
             self._invalidate_preview()
-        if self._open_windows or defer:
-            if self._refresh_idle is None:
-                self._refresh_idle = GLib.idle_add(self._refresh_queued)
         else:
-            self.update()
+            self._cancel_refresh()
+        # Old scene choices must not be loaded during a deferred host refresh.
+        self._root_context = None
+        self.cft_results.clear()
+        self._pending_reason = reason
+        self._refresh_source = GLib.timeout_add(120, self._refresh_queued)
 
     def _refresh_queued(self):
-        self._refresh_idle = None
+        self._refresh_source = None
         if not self._disposed:
             if self._open_windows:
                 self.main()
             else:
-                self.update()
+                self.update()  # Gramps defers inactive views until shown.
         return False
 
-    def _build_scenes(self, db, person, metrics=None):
-        """Build scenes for the active person’s unions or their complete parental couple."""
+    def _run_phase(self, phase, operation, *args, **kwargs):
+        with self._phase(phase):
+            return operation(*args, **kwargs)
+
+    def _phase(self, phase):
+        if not PERFORMANCE_DIAGNOSTICS:
+            return nullcontext()
+        tag = (f"instance={id(self):x} db={id(self.dbstate.db):x} "
+               f"revision={self._refresh_revision} source={self._refresh_reason} "
+               f"generations={self.generations} phase={phase}")
+        return phase_trace(tag)
+
+    def _root_is_current(self):
+        context = self._root_context
+        return (context is not None and context[0] is self.dbstate.db
+                and context[0].is_open() and context[1] == self.get_active("Person"))
+
+    def _load_scene(self, fid, metrics=None):
+        """Read and construct an uncached root choice on demand."""
+        if not self._root_is_current() or fid not in self._root_choices:
+            return
+        db, handle = self._root_context
+        reader = MeasuredDatabase(db, metrics) if metrics is not None else db
+        if not reader.has_person_handle(handle):
+            return
+        person = reader.get_person_from_handle(handle)
+        fh = self._root_choices[fid]
+        chosen, choices = self._run_phase(
+            'root-discovery', ScopedReader(db, metrics).root_selection, person, fh, True)
+        if chosen != fh:
+            return
+        yield from self._build_scene(db, person, fid, metrics)
+        self._menu_cache[fid] = choices
+
+    def _set_root_menu(self, selected, choices):
+        """Replace the menu without triggering another preview or losing selection."""
+        previous = self._building
+        self._building = True
+        try:
+            self.root_combo.remove_all()
+            self._root_choices = {}
+            for fh, family, father, mother in choices:
+                fid = family['id']
+                self._root_choices[fid] = fh
+                self.root_combo.append(fid, f"{fid} | {father} / {mother}")
+            if not self.root_combo.set_active_id(selected):
+                raise ValueError('Selected family is missing from the root menu.')
+            self._menu_fid = selected
+            self._menu_context = self._root_context
+        finally:
+            self._building = previous
+
+    def _build_scene(self, db, person, fid, metrics=None):
+        """Construct only the requested marriage's ancestry and scene."""
+        fh = self._root_choices[fid]
         started = perf_counter() if metrics is not None else None
         try:
-            people, families, _warnings, (root_handles, focus_id) = SNAPSHOTS.get(db, person, self.generations + 2, metrics)
+            with self._phase("snapshot"):
+                data = yield from SNAPSHOTS.get_steps(db, person, self.generations + 2, metrics, root_handle=fh)
+            people, families, _warnings, (root_handles, focus_id) = data
         finally:
             if metrics is not None:
                 metrics.snapshot_seconds += perf_counter() - started
         if metrics is not None:
             metrics.snapshot_people = len(people)
             metrics.snapshot_families = len(families)
-        tree_name = db.get_dbname() or ''
-        roots = [families[fh] for fh in root_handles if fh in families]
-        for f in sorted(roots, key=lambda item: marriage_date_key(item['date'])):
-            h, m = f['father'], f['mother']
-            if h not in people or m not in people:
-                continue
-            started = perf_counter() if metrics is not None else None
-            try:
-                couples, others = compute(people, h, m, self.generations + 2,
-                                          max_age=self.visual['max_age'])
-            finally:
-                if metrics is not None:
-                    metrics.preprocessing_seconds += perf_counter() - started
-            if focus_id and focus_id in couples[0].get('child_ids', ()):
-                couples[0]['focus_child_id'] = focus_id
-                couples[0]['focus_child_name'] = people[focus_id]['name']
-                couples[0]['focus_child_name_parts'] = people[focus_id].get('name_parts')
-            # UI counts ancestors from zero; internal rows count the root as one.
-            visible = self.generations + 1
-            # Store only the identifiers needed by this scene. Handles are
-            # database-scoped and remain stable when Gramps IDs are edited.
-            ids = {pid for row in couples[:2 ** visible - 1]
-                   for pid in (row.get('id_h'), row.get('id_m'), *row.get('child_ids', [])) if pid}
-            self.cft_results[f['id']] = {'couples': couples, 'other_marriages': others,
-                'visible_generations': visible, 'reference_year': date.today().year,
-                'database': db, 'tree_name': tree_name, 'person_handles': {pid: people[pid]['handle'] for pid in ids if pid in people}}
-            self.root_combo.append(f['id'], f"{f['id']} | {people[h]['name']} / {people[m]['name']}")
+        f = families[fh]
+        h, m = f['father'], f['mother']
+        started = perf_counter() if metrics is not None else None
+        try:
+            couples, others = self._run_phase("preprocess", compute, people, h, m,
+                                             self.generations + 2, max_age=self.visual['max_age'])
+        finally:
+            if metrics is not None:
+                metrics.preprocessing_seconds += perf_counter() - started
+        if focus_id and focus_id in couples[0].get('child_ids', ()):
+            couples[0]['focus_child_id'] = focus_id
+            couples[0]['focus_child_name'] = people[focus_id]['name']
+            couples[0]['focus_child_name_parts'] = people[focus_id].get('name_parts')
+        visible = self.generations + 1
+        ids = {pid for row in couples[:2 ** visible - 1]
+               for pid in (row.get('id_h'), row.get('id_m'), *row.get('child_ids', [])) if pid}
+        self.cft_results[fid] = {'couples': couples, 'other_marriages': others,
+            'visible_generations': visible, 'reference_year': date.today().year,
+            'database': db, 'tree_name': db.get_dbname() or '',
+            'person_handles': {pid: people[pid]['handle'] for pid in ids if pid in people}}
 
     def main(self):
         """Rebuild the root choices and schedule the selected preview."""
-        if self._disposed:
+        if self._disposed or self._refresh_source is not None:
             return
+        self._invalidate_preview()
+        self._begin_job(self._main_steps())
+
+    def _main_steps(self):
+        self._refresh_reason = self._pending_reason
+        self._pending_reason = "host"
+        self._refresh_revision += 1
         startup = self._startup
         started = perf_counter() if startup is not None else None
         if startup is not None:
             if startup["first_main"] is None:
                 startup["first_main"] = started - startup["start"]
             startup["main_calls"] += 1
-        self._cancel_refresh_idle()
-        self._building = True
-        try:
-            self._refresh_data()
-        finally:
-            self._building = False
-            self.draw_button.set_sensitive(bool(self.root_combo.get_active_id()))
-            if startup is not None:
-                startup["main"] += perf_counter() - started
-                if not self.cft_results:
-                    startup["empty_main_calls"] += 1
-                    if startup["empty_main_calls"] == 1:
-                        diagnostic_print(f"[CFT startup {id(self):x}] outcome=pending_no_scene; "
-                              f"elapsed={(perf_counter() - startup['start']) * 1000:.3f} ms; "
-                              "waiting_for_first_draw", flush=True)
-                elif startup["first_ready_main"] is None:
-                    startup["first_ready_main"] = started - startup["start"]
-            self.schedule_preview()
+        with self._phase("rebuild"):
+            yield from self._refresh_data()
+        self.draw_button.set_sensitive(bool(self.root_combo.get_active_id()))
+        if startup is not None:
+            startup["main"] += perf_counter() - started
+            if not self.cft_results:
+                startup["empty_main_calls"] += 1
+                if startup["empty_main_calls"] == 1:
+                    diagnostic_print(f"[CFT startup {id(self):x}] outcome=pending_no_scene; "
+                          f"elapsed={(perf_counter() - startup['start']) * 1000:.3f} ms; "
+                          "waiting_for_first_draw", flush=True)
+            elif startup["first_ready_main"] is None:
+                startup["first_ready_main"] = started - startup["start"]
+        if self.root_combo.get_active_id() in self.cft_results:
+            self.schedule_preview(delay=False)
+        else:
+            self._pending_record_view = None
+            self._invalidate_preview()
+            self._show_preview_status(self._empty_message)
 
     def _report_database_size(self, db):
         """Count records once per database activation; time separately from rebuild."""
@@ -1694,9 +1872,19 @@ class CFTGramplet(Gramplet):
 
     def _refresh_data(self):
         """Resolve the current Gramps selection into available CFT scenes."""
-        selected = self.root_combo.get_active_id()
+        selected = self._root_choices.get(self.root_combo.get_active_id())
+        previous_context = self._menu_context
         self.cft_results = {}
-        self.root_combo.remove_all()
+        self._root_choices = {}
+        self._root_context = None
+        self._menu_context = None
+        self._menu_fid = None
+        self._menu_cache.clear()
+        self._building = True
+        try:
+            self.root_combo.remove_all()
+        finally:
+            self._building = False
         self._empty_message = _("Unable to draw a CFT: no partner or parental couple recorded.")
         db = self.dbstate.db
         if not db.is_open():
@@ -1708,16 +1896,26 @@ class CFTGramplet(Gramplet):
         metrics = ReadMetrics() if PERFORMANCE_DIAGNOSTICS else None
         reader = MeasuredDatabase(db, metrics) if metrics is not None else db
         if not handle or not reader.has_person_handle(handle):
+            SNAPSHOTS.invalidate(db)
             self._empty_message = _("No active person. Select a person in Gramps.")
             return
         try:
             person = reader.get_person_from_handle(handle)
-            self._build_scenes(db, person, metrics)
+            SNAPSHOTS.select_person(db, person)
+            same_db = previous_context is not None and previous_context[0] is db
+            retained = same_db and previous_context[1] == handle
+            chosen, choices = self._run_phase(
+                "root-discovery", ScopedReader(db, metrics).root_selection,
+                person, selected if same_db else None, retained)
+            self._root_context = (db, handle)
+            if chosen is not None:
+                fid = next(family['id'] for fh, family, _father, _mother in choices if fh == chosen)
+                self._set_root_menu(fid, choices)
+                self._show_preview_status(_("Preparing {cft_id}…").format(cft_id=fid))
+                yield from self._build_scene(db, person, fid, metrics)
+                self._menu_cache[fid] = choices
         except Exception as exc:
             self._empty_message = _("CFT preprocessing error: {error}").format(error=f"{type(exc).__name__}: {exc}")
         finally:
             if metrics is not None:
                 metrics.report(self.generations, len(self.cft_results))
-        if self.cft_results:
-            if not selected or not self.root_combo.set_active_id(selected):
-                self.root_combo.set_active(0)

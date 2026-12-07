@@ -1,6 +1,6 @@
 # Contextual Family Trees (CFT)
 
-Gramps gramplet · Version 0.9.1 · Beta
+Gramps gramplet · Version 0.9.2 · Beta
 
 Contextual Family Trees (CFT) is a genealogical visualization design that reveals the family context of ancestors, including their lifespans, marriages and children, rather than showing only ancestral relationships.
 

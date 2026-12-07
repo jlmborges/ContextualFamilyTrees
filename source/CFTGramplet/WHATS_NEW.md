@@ -1,3 +1,23 @@
+# What's new in 0.9.2 beta
+
+Changes since 0.9.1 beta.
+
+## Visualization and navigation
+
+- The root menu includes the complete unions of both members of the displayed root couple, without duplicates.
+- Improved positioning and alignment of names, birth and death dates, and ages, reducing overlap with local graphical elements where possible.
+
+## Responsiveness and robustness
+
+- Reuse of previously read data when reducing the number of generations and revisiting root unions.
+- Prepare only the selected CFT, rather than all the marriages at once.
+- Coalesce rapid selection changes to avoid unnecessary reconstruction.
+- Read genealogical data in cooperative steps, with a progress bar during preparation. Pending preparation is automatically cancelled when superseded by a new request.
+- Improved cleanup when changing family trees and closing the Gramplet.
+- More detailed optional diagnostics for investigating performance and freezes.
+
+---
+
 # What's new in 0.9.1 beta
 
 Changes since the first distributed beta (0.9.0).

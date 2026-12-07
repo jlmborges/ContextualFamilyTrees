@@ -1,4 +1,4 @@
-# Translation template for the 0.9.1 Contextual Family Trees gramplet addon for Gramps.
+# Translation template for the 0.9.2 Contextual Family Trees gramplet addon for Gramps.
 # Copyright (C) 2026 José Luís Cabral de Moura Borges
 # This file is distributed under the same license as the Contextual Family Trees package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
@@ -6,7 +6,7 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Contextual Family Trees 0.9.1\n"
+"Project-Id-Version: Contextual Family Trees 0.9.2\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-03 16:20+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -391,7 +391,7 @@ msgstr ""
 
 #: CFTGramplet.py:1200
 #, no-python-format
-msgid "Anchor Y (% from top)"
+msgid "Anchor Y (% from bottom)"
 msgstr ""
 
 #: CFTGramplet.py:1201

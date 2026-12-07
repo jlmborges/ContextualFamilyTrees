@@ -33,7 +33,7 @@ if (5, 2, 0) <= VERSION_TUPLE <= (6, 2, 0):
         description=_(
             "Contextual Family Trees - active person, spouses and their parental families"
         ),
-        version="0.9.1",  # build V046 (20261203)
+        version="0.9.2",  # release based on V060 (20261207)
         # Compatibility and status
         gramps_target_version=major_version,
         status=BETA,

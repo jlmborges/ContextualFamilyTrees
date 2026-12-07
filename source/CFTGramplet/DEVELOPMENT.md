@@ -2,7 +2,7 @@
 
 [README.md](README.md) ● [Help.md](Help.md) ● [DEVELOPMENT.md](DEVELOPMENT.md)
 
-Development notes for beta 0.9.1 — Gramps 6.0. Registration is set to 0.9.1.
+Development notes for beta 0.9.2 — Gramps 6.0. Registration is set to 0.9.2.
 
 Beta 0.9.0 was based on internal development build 1.0.59. The 1.0.x version numbers in the historical notes below refer to internal builds, not to previous distributed releases. The current behavior is summarized in the data flow and post-0.9.0 development sections; historical descriptions may no longer apply.
 
@@ -463,3 +463,82 @@ Before publishing, manually test GTK/Gramps: switch databases, select a complete
 ### V047 — Compact generation time scale selector
 
 - Arrange the Auto and manual 100–250 year choices in a four-column GTK combo box popup instead of a tall single-column menu. Preserve all options, saved off-step values, defaults and preference handling. Windows visual validation is still required.
+
+
+### V048 — Scoped event caching and bounded title fitting
+
+- Memoize raw event reads and event existence checks within each scoped snapshot, including calls by the native Gramps vital-event helpers. Do not retain raw event records across snapshots; preserve missing-record and exception behavior. Diagnostics count actual database calls and cache hits separately.
+- Bound preview title font fitting to 128 attempts and stop at a nominal minimum size of 0.01 (or the initial size if already smaller). Use the existing width-constrained text rendering only if the complete title cannot fit. Normal title fitting is unchanged.
+- Retain the current layout and redraw architecture: the measured duplicate layout check is small relative to database access. No change to release version (0.9.1), preferences or translations. This is a local development build; native Gramps/GTK validation remains pending.
+
+### V049 — Reuse deeper snapshots and cache person existence checks
+
+- Retain the deepest normalized snapshot for the current database, active person and name format. For shallower requests, project the people and family mappings using their first required traversal depth (including the existing extra connector generation). Keep the original root choices and recompute the scenes at the requested depth; do not feed extra people into preprocessing. Diagnostic warnings are filtered by owner depth; their order may differ from a fresh read. Requests deeper than the retained scope still read a new snapshot. The existing database-change, record-change and name-format invalidation rules are unchanged. Raw Gramps records are not retained across snapshots.
+- Memoize `has_person_handle()` within each snapshot, including false results, without caching exceptions. Diagnostics expose actual database calls and reader lookups/cache hits; the controller's initial active-person check is outside the scoped cache.
+- No changes to layout, drawing, interface, translations or release version (0.9.1).
+- Headless regression checks: both synthetic six-marriage GEDCOM datasets (1,562 and 9,409 individuals) using a simulated Gramps database interface; fresh V048 and projected V049 snapshots and preprocessing results agree at all tested depths. Also check partial biological links, stale references, repeated unions, parental fallback, cache invalidation, negative lookups and exceptions. Native Gramps/GTK validation remains pending.
+
+### V050 — Coalesce rebuilds and trace freezes
+
+- Wait for a 120 ms pause in person, generation and record changes before preparing the final selection. Gramps still controls updates of inactive panels. Release pending work and scene references on database close.
+- With CFT_PERFORMANCE=1, append rebuild, snapshot, preprocessing, layout and paint boundaries immediately to the performance log. Include the instance, database identity, revision and last request source. Detailed tracing adds synchronous file I/O and is intended for diagnosis.
+
+### V051 — Construct only the selected root union
+
+- Discover eligible root choices and their chronological order from family records and partner names. Build the selected union only, deferring the other unions' ancestor traversal and preprocessing until selected. Preserve the existing root eligibility, parental fallback, marriage ordering, biological relationships and visible generation count.
+- Cache constructed scenes within the current controller refresh and retain the deepest normalized snapshot for each visited union of the active person. Reuse shallower projections per union; clear scene state when refresh is requested, and invalidate normalized snapshots on the existing database/record changes or a different active person/name format. Raw records are not retained. Visiting every union may retain duplicate shared ancestry across union snapshots; this is a trade-off for avoiding upfront reads and retaining fast navigation.
+- Preserve V050 debounce and phase tracing. Add root-discovery phase; on-demand rebuilds are traced with source=marriage. Do not count on-demand construction time as preview scheduling delay. No change to rendering, preferences, translations or public release version (0.9.1).
+- Headless regression checks using both synthetic GEDCOMs with simulated Gramps record APIs: 48 scene computations matched V050 (six unions, four depths, two datasets). At six visible ancestor generations, normalized people decreased from 1,562 to 442 in the first union snapshot in both datasets. Verified cached return navigation, selection preservation across depth changes, shallower projection, deeper read, name format and database invalidation, parental fallback, repeated unions, partial biological links and deferred refresh/reset with mocked widgets. Native Gramps/GTK and real-world database validation still required.
+
+### V052 — Root couple's union list and bottom-origin annotation Y
+
+- Discover complete unions of both partners in the displayed root couple, deduplicated by family handle and sorted by marriage date with stable family-ID/handle tie-breaks. Initial selection remains the active person's first eligible chronological union (or their biological parental couple). Retain the current family when either displayed partner becomes the active person, and when refreshing the same active person. Selecting a different union updates the list to that new couple's unions without changing the Gramps active person. No recursive discovery of unions of all other partners.
+- Allow an explicit complete family selected from the current menu to be used as the snapshot root even if it does not contain the active person. Preserve the existing parental focus for the original parental family; do not carry the focus to unrelated unions. Keep lazy scene construction and per-union snapshots from V051. Cache the lightweight menu per visited scene; clear it with scene refresh, database reset and disposal.
+- Define the annotation's preferred top-left anchor Y as a percentage measured from the bottom. Set the equivalent default to 25% (formerly 75% from the top). Migrate persisted visual schema 3 and earlier with Y = 100 - old Y, clamped to the supported range, exactly once. Automatic fit, X coordinate and note contents are unchanged.
+- Update the Y label in all seven PO/MO languages and template, and explain the new menu and coordinate direction in English and Portuguese help. The annotation screenshot still shows the old label; replace it after native UI validation. No public version bump (0.9.1 beta).
+- Headless regression checks: 72 scene comparisons against V050 across three distinct synthetic datasets (six unions, four depths), mocked controller navigation and cache reuse, additional unions on both sides, stable ordering for tied dates, duplicate family references, missing partners, selecting another partner's union, retained selection on depth changes and switching the active person between the displayed partners, deletion of a selected family, and database/refresh lifecycle. Verify schema migration idempotence and identical annotation layout before/after migration at five positions and two text lengths. Native Gramps/GTK testing remains pending.
+
+
+### V053 — Local label placement using measured text
+
+- Prepare each rendered name/date/age line once using the existing Pango layout (or Cairo toy-font extents for standalone rendering). Use its actual ink bounds for placement and draw that same prepared layout. Keep the configured font sizes, horizontal alignment, ellipsizing, and name selection. Prepared layouts exist only during the current paint; no persistent device-dependent font/layout cache.
+- Prefer the original label pitch and a position inside the person's box; compact the spacing using measured glyph heights only when needed. Keep name lines together. Respect the marriage and divorce lines/rings, birth/death box boundaries, and the ancestry marker above the box. If the date/age block does not fit, place the lines in order, skipping intersecting local obstacles. Reserve the actual horizontal envelope and full vertical strip of the couple's child glyphs (including possible triangles and enlarged focus glyph). This fixes the reported age/child-strip overlap without a global collision search. Labels may still collide with unrelated couples or connectors, or be clipped in extremely cramped layouts; no global layout changes.
+- Off-screen regression with native Cairo and Pango through a thin CFFI binding: reproduced the Margaret age/child overlap using a synthetic couple with the dates from the screenshot and verified the corrected placement; 350 randomized local geometry checks for child strips and marriage/divorce lines passed. Seven alternating render timings per version at 1600 × 989 on the six-generation, six-marriage synthetic GEDCOM (one selected union): median 82.73 ms (V052) versus 89.51 ms (V053), with 1,026 Pango layouts and 1,018 draws in both versions. Three-generation medians 14.02 and 14.52 ms. Cairo toy-font fallback also rendered successfully. Measurements are specific to this environment and not a native Gramps/GTK benchmark.
+- No database, snapshot, UI, preference, translation or public version changes (0.9.1 beta). Native Gramps visual validation remains necessary, particularly on the real reported example, different fonts and zoom levels.
+
+### V054–V055 — Cooperative reading and progress indication
+
+- The V055 source uses generators to divide ancestor discovery and person normalization into steps. The controller advances these through GLib idle callbacks, with a target time budget of 12 ms per callback (not a hard limit on the duration of a single step). Database access remains on the GTK main thread. Preprocessing and painting are still synchronous.
+- Display an indeterminate progress bar during discovery and a fractional progress bar during person normalization, in the Gramplet and detached windows. Cancel pending jobs on preview invalidation or disposal; do not retain partially read snapshots. Preserve lazy per-union scene construction, snapshot projection and the existing 120 ms refresh debounce.
+- Preserve phase diagnostics, recording cancellation as a separate outcome. Phase elapsed times can now include time spent yielding to the main loop, so they are not directly comparable to earlier synchronous timings.
+- These notes describe the verified changes from V053 to V055. An intermediate V054 archive was not available, so individual changes cannot be assigned reliably to V054 or V055. Native interactive performance and cancellation still need validation.
+
+### V056 — Consistent union stroke widths
+
+- Based on V055; preserve its controller and phased, cancellable reading unchanged. Remove the absolute 0.82 minimum stroke width from marriage and divorce lines, ring outlines and divorce diagonal strokes. These now use the same canvas, user line-factor and generation scaling as couple box outlines, retaining the nominal 0.90 to 0.85 weight ratio. Apply the same rule to the legend and use the actual stroke width in local label clearance. The change also affects smaller canvases or low line-factor settings where the old minimum applied with fewer generations. No public version or translation changes.
+- Off-screen Cairo checks verify the width ratio across all six generation settings, different canvas sizes, line factors and zoom transforms, including dashed lines and rings. Native Gramps visual validation remains necessary.
+
+
+### V057 — Couple-aware label placement
+
+- Prefer corresponding birth, death and age rows at the same ordinate for both partners, with a bounded adjustment of at most one nominal row pitch per alignment decision. Align equal-length name blocks when the existing positions permit it. Retain the original preferred positions and font sizes; permit metadata to straddle the lower box boundary between lines. Keep the existing individual fallback when alignment would cause an obstacle intersection or a larger displacement.
+- Test each metadata line separately using its already-prepared text ink bounds. Project local ring obstacles using the actual circle chord at the text's horizontal interval, and reserve individual child glyph envelopes according to their drawn height and status. When a ring interferes, a small shared outward displacement of both date anchors may avoid it. When a child would force the age far down, try up to two alternative horizontal anchors within the person's width. Keep date alignment within each person.
+- No additional text layouts, global collision search, database access, geometry cache or persistent font objects. Work remains local to each couple, with a fixed number of label rows and linear inspection of its child glyphs. The algorithm is heuristic: alignment is preferred, not guaranteed, and neighbouring couples and connector crossings remain outside its scope.
+- Off-screen checks using native Cairo/Pango through a CFFI adapter: 270 screenshot-inspired couple renders across five depths, three font sizes and two canvas widths, plus 240 randomized couples, passed 2,907 metadata clearance checks and name clearance checks. A separate geometric test exercises the horizontal age fallback. These are synthetic reconstructions, not the original Gramps database. In a dense synthetic tree with mixed lifespan and union patterns, medians of 15 alternating paints at 1600 × 989 (two warm-up pairs excluded) were 28.06 versus 26.17 ms for three ancestor generations and 160.94 versus 163.82 ms for six, with identical Pango layout counts (137 and 1,093 respectively). Timings are environment-specific and do not establish a general speedup. Native visual and interactive verification remains necessary.
+- Based on V056 with updated documentation. Preserve its phased reading, progress bar, caches and stroke widths. No public version or translation changes (0.9.1 beta).
+
+
+### V058 — Final age alignment refinement
+
+- Preserve V057 name, birth and death placement. When both death dates already align, allow up to 1.25 nominal row pitches of downward adjustment for aligning the ages, rather than one pitch. Retain all local obstacle checks and existing fallback. No new layout, font measurement or geometry traversal.
+- Off-screen native Cairo/Pango tests with a synthetic Louis–Alice example reproduced and corrected the nine previously misaligned configurations among 36 tested. Across 360 comparisons with V057, only age positions changed; layout counts were identical. Repeat 540 synthetic couple geometry tests (3,087 metadata clearance checks) and the horizontal age fallback test successfully. Native Gramps visual verification remains pending; no new performance benchmark or public release version change.
+
+
+### V060 — Increase date label left margin
+
+- Based on V058, discarding the V059 experiment. After the existing couple label placement, move birth and death labels right by 3% of the total couple width (6% of one person's box width). Preserve every vertical position, the dates' common left anchor, and the positions of names and ages. Reduce the shift if needed to fit the available box width; keep the V058 position if the shifted dates would intersect local obstacles. Reuse prepared text bounds; no additional text layouts or position search. No change to public release version (0.9.1 beta).
+
+
+### Beta 0.9.2 release preparation (2026-12-07)
+
+- Release based on V060. Update the registration, README, release notes and translation version metadata. Replace the annotation settings and main CFT screenshots with current Gramps captures. No functional code or translated interface text changes. Retain the historical build notes above.

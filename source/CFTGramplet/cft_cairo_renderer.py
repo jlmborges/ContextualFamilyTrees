@@ -24,6 +24,7 @@ No Matplotlib, NumPy or external interpreter is required.
 """
 from dataclasses import dataclass, replace
 from datetime import date
+from typing import NamedTuple
 import math
 try:
     from gramps.gen.const import GRAMPS_LOCALE as glocale
@@ -47,7 +48,6 @@ GRAMPS_COLOR_KEYS = {
 INK = '#303030'
 STROKE = '#555555'
 UNION_LINE_WEIGHT = .9
-UNION_MIN_WIDTH = .82
 ASPECT = 1.618
 
 # Prefer a concrete installed family rather than a platform-dependent alias.
@@ -125,7 +125,7 @@ DEFAULT_OPTIONS = {
     'arrow_return_clearance': 1.0,
     'arrow_curvature': 1.0, 'long_arrow_curvature': 1.0, 'arrowhead_factor': 1.0, 'ring_alpha': .45, 'missing_dot_factor': 1.0,
     'show_title': True, 'show_footer': True, 'show_dates': True, 'show_ages': True,
-    'annotation': '', 'annotation_anchor_x': 1.5, 'annotation_anchor_y': 75.,
+    'annotation': '', 'annotation_anchor_x': 1.5, 'annotation_anchor_y': 25.,
     'annotation_font_factor': 1.0,
     'annotation_width': 30,
     'multiple_marriages': True, 'show_interaction_hints': True, 'max_age': 95,
@@ -674,6 +674,17 @@ def generation_line_scale(ancestor_generations):
     return {5: .6, 6: .35, 7: .25}.get(ancestor_generations, 1.0)
 
 
+class PreparedText(NamedTuple):
+    content: object
+    size: float
+    dx: float
+    dy: float
+    left: float
+    right: float
+    above: float
+    below: float
+
+
 class Painter:
     """Draw normalized CFT glyphs and optionally collect their hit regions."""
 
@@ -712,10 +723,14 @@ class Painter:
     def color(self, c, alpha=1):
         self.cr.set_source_rgba(*rgb(c), alpha)
 
-    def stroke(self, color=STROKE, lw=1, dashed=False, min_width=0.):
+    def stroke_width(self, lw=1):
+        """Use a common scale for all outlines and union strokes."""
+        return lw * self.scale * self.options['line_factor'] * self.line_scale
+
+    def stroke(self, color=STROKE, lw=1, dashed=False):
         """Apply configured line thickness, including generation-dependent scaling."""
         self.color(color)
-        self.cr.set_line_width(max(min_width, lw * self.scale * self.options['line_factor'] * self.line_scale))
+        self.cr.set_line_width(self.stroke_width(lw))
         self.cr.set_dash([5 * self.scale, 4 * self.scale] if dashed else [])
         self.cr.stroke()
         self.cr.set_dash([])
@@ -738,13 +753,13 @@ class Painter:
         cr.fill_preserve()
         self.stroke(lw=lw, dashed=dashed)
 
-    def line(self, points, lw=.9, dashed=False, min_width=0.):
+    def line(self, points, lw=.9, dashed=False):
         cr = self.cr
         cr.new_path()
         cr.move_to(*self.xy(*points[0]))
         for point in points[1:]:
             cr.line_to(*self.xy(*point))
-        self.stroke(lw=lw, dashed=dashed, min_width=min_width)
+        self.stroke(lw=lw, dashed=dashed)
 
     def dots(self, x1, x2, y):
         """Outline-colored dots directly on the endpoint, without a white halo.
@@ -811,7 +826,7 @@ class Painter:
         cr.arc(*self.xy(x, y), r * self.w, 0, 2 * math.pi)
         self.color(fill, self.options['ring_alpha'])
         cr.fill_preserve()
-        self.stroke(lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
+        self.stroke(lw=UNION_LINE_WEIGHT)
 
     def text_fits(self, text, size, max_width):
         """Measure unellipsized text using the same font as the painter."""
@@ -841,13 +856,15 @@ class Painter:
         finally:
             cr.restore()
 
-    def text(self, x, y, s, size=12, align='center', max_width=None):
-        if not s:
-            return
+    def prepare_text(self, s, size, align='center', max_width=None):
+        """Prepare one label and obtain its real ink bounds in one pass.
+
+        Offsets reproduce text()'s logical alignment. The layout belongs to
+        this painter/draw only: no retained Pango objects or device cache.
+        """
         cr = self.cr
-        X, Y = self.xy(x, y)
-        size = size * self.scale
-        self.color(INK)
+        size *= self.scale
+        s = str(s)
         if self.pango:
             Pango, PangoCairo = self.pango
             lay = PangoCairo.create_layout(cr)
@@ -855,26 +872,49 @@ class Painter:
             font.set_family(self.font_family)
             font.set_absolute_size(size * Pango.SCALE)
             lay.set_font_description(font)
-            lay.set_text(str(s), -1)
+            lay.set_text(s, -1)
             if max_width is not None:
                 lay.set_width(max(1, int(max_width * self.w * Pango.SCALE)))
                 lay.set_ellipsize(Pango.EllipsizeMode.END)
                 lay.set_alignment(Pango.Alignment.CENTER if align == 'center' else Pango.Alignment.LEFT)
                 lay.set_single_paragraph_mode(True)
-            _ink, logical = lay.get_pixel_extents()
-            cr.move_to(X - logical.x - (logical.width / 2 if align == 'center' else logical.width if align == 'right' else 0), Y - logical.y - logical.height / 2)
-            PangoCairo.show_layout(cr, lay)
+            ink, logical = lay.get_pixel_extents()
+            dx = -logical.x - (logical.width / 2 if align == 'center' else logical.width if align == 'right' else 0)
+            dy = -logical.y - logical.height / 2
+            left, right = dx + ink.x, dx + ink.x + ink.width
+            above, below = -(dy + ink.y), dy + ink.y + ink.height
+            content = lay
         else:
-            # Used for standalone headless testing; Gramps supplies PangoCairo.
             cr.select_font_face(self.font_family)
             cr.set_font_size(size)
-            s = str(s)
             if max_width is not None:
                 while len(s) > 1 and cr.text_extents(s).width > max_width * self.w:
                     s = s[:-2] + '…'
             e = cr.text_extents(s)
-            cr.move_to(X - e.x_bearing - (e.width / 2 if align == 'center' else e.width if align == 'right' else 0), Y - e.y_bearing - e.height / 2)
-            cr.show_text(s)
+            dx = -e.x_bearing - (e.width / 2 if align == 'center' else e.width if align == 'right' else 0)
+            dy = -e.y_bearing - e.height / 2
+            left, right = dx + e.x_bearing, dx + e.x_bearing + e.width
+            above = below = e.height / 2
+            content = s
+        return PreparedText(content, size, dx, dy, left / self.w, right / self.w,
+                            max(0., above / self.h), max(0., below / self.h))
+
+    def draw_prepared(self, x, y, label):
+        """Draw the very layout used for placement, without remeasurement."""
+        cr = self.cr
+        X, Y = self.xy(x, y)
+        self.color(INK)
+        cr.move_to(X + label.dx, Y + label.dy)
+        if self.pango:
+            self.pango[1].show_layout(cr, label.content)
+        else:
+            cr.select_font_face(self.font_family)
+            cr.set_font_size(label.size)
+            cr.show_text(label.content)
+
+    def text(self, x, y, s, size=12, align='center', max_width=None):
+        if s:
+            self.draw_prepared(x, y, self.prepare_text(s, size, align, max_width))
 
     def arrow(self, points, arrival_side=None, target_size=None):
         """Draw a Bézier connector and an independently scaled arrowhead."""
@@ -917,82 +957,224 @@ class Geometry:
 CHILD_BAR_FRACTIONS = {'i': .20, 'm': .66, 's': 1., 'c': 1., 'g': 1., 'a': 1.}
 
 
-def label_distances(ideal, halves, boundaries, gap):
-    """Place at most three text lines away from the marriage level.
+def label_block(ideal, extents, lower, upper, gap, compact=False):
+    """Translate a small ordered block into an interval, without font scaling.
 
-    Distances are positive in the direction of the block. Keep the ideal
-    positions when possible; fit the whole block inside the first boundary
-    if a small translation suffices. Otherwise move only the colliding
-    line and its suffix outside. No text measurement or global search.
+    Each extent is (before, after) in the direction of placement. The normal
+    pitch is preferred; compact mode uses the actual ink height and margin.
     """
     if not ideal:
         return []
-    positions = [max(ideal[0], halves[0] + gap)]
+    offsets = [0.]
     for i in range(1, len(ideal)):
-        step = max(ideal[i] - ideal[i-1], halves[i-1] + halves[i] + .15 * gap)
-        positions.append(positions[-1] + step)
-    # A boundary at the marriage line is already covered by its margin.
-    edges = sorted(set(b for b in boundaries if b > 0))
-    if edges:
-        edge = edges[0]
-        shift = max(0., positions[-1] + halves[-1] + gap - edge)
-        # Fit all lines inside, but never move them through the marriage line.
-        if shift <= positions[0] - halves[0] - gap + 1e-12:
-            positions = [v - shift for v in positions]
-    for i, half in enumerate(halves):
-        # Earlier lines may already have moved. Preserve order and spacing.
-        if i:
-            positions[i] = max(positions[i], positions[i-1] +
-                               max(ideal[i] - ideal[i-1], halves[i-1] + half + .15 * gap))
-        for edge in edges:
-            if abs(positions[i] - edge) < half + gap:
-                positions[i] = edge + half + gap
-    return positions
+        step = extents[i-1][1] + extents[i][0] + .15 * gap
+        if not compact:
+            step = max(step, ideal[i] - ideal[i-1])
+        offsets.append(offsets[-1] + step)
+    earliest = lower + extents[0][0] + gap
+    latest = upper - extents[-1][1] - gap - offsets[-1]
+    if latest < earliest:
+        return None
+    start = min(max(ideal[0], earliest), latest)
+    return [start + offset for offset in offsets]
 
 
-def name_block_distances(ideal, font_height, lower, upper, gap):
-    """Keep names together, prioritising the space inside the person box.
+def fit_label_block(ideal, extents, lower, upper, blocked, gap):
+    """Find a local free interval, nearest the preferred positions.
 
-    Try the normal geometry first, then tighter margins, then compact
-    leading. Use a small estimated ink envelope only as a last attempt
-    inside the box. Never change the font size or split a name block.
-    Distances are measured upwards from the marriage level.
+    At most two box edges, a union line, a child strip and an ancestry
+    marker are relevant. No traversal of other couples or connectors.
     """
-    half = .62 * font_height
     if not ideal:
-        return [], half
-    floor = max(0., lower)
+        return []
+    if upper <= lower:
+        return None
+    positions = label_block(ideal, extents, lower, upper, gap)
+    if positions is not None:
+        left = positions[0] - extents[0][0] - gap
+        right = positions[-1] + extents[-1][1] + gap
+        if not any(left < b and right > a for a, b in blocked):
+            return positions
+    free = []
+    start = lower
+    for a, b in blocked:
+        if b <= start or a >= upper:
+            continue
+        if a > start:
+            free.append((start, a))
+        start = max(start, b)
+    if start < upper:
+        free.append((start, upper))
+    # Normal spacing first, compact only if the block cannot otherwise fit.
+    for compact in (False, True):
+        best, distance = None, float('inf')
+        for a, b in free:
+            positions = label_block(ideal, extents, a, b, gap, compact)
+            if positions is not None:
+                cost = sum(abs(p - q) for p, q in zip(positions, ideal))
+                if cost < distance:
+                    best, distance = positions, cost
+        if best is not None:
+            return best
+    return None
 
-    def fit(half, margin, compact_step=None):
-        earliest = floor + half + margin
-        start = max(ideal[0], earliest)
-        step = 0.
-        if len(ideal) == 2:
-            step = max(ideal[1] - ideal[0], 2 * half + .15 * margin)
-            if compact_step is not None:
-                step = max(compact_step, 2 * half + .15 * margin)
-        latest = upper - half - margin - step
-        if latest + 1e-12 < earliest:
-            return None
-        start = min(start, latest)
-        return [start + i * step for i in range(len(ideal))]
 
-    small_gap = min(gap, .025 * font_height)
-    # First reduce margins, then leading. The final envelope estimates
-    # visible glyphs rather than the full logical line height (Sans).
-    for envelope, margin, step in (
-        (half, gap, None),
-        (half, small_gap, None),
-        (.54 * font_height, small_gap, 1.09 * font_height),
-        (.47 * font_height, small_gap, .96 * font_height),
-    ):
-        positions = fit(envelope, margin, step)
-        if positions is not None:
-            return positions, envelope
-    # Truly insufficient space: keep the whole name above the boundary.
-    start = max(ideal[0], max(0., upper) + half + gap)
-    step = max(ideal[-1] - ideal[0], 2 * half + .15 * gap)
-    return [start + i * step for i in range(len(ideal))], half
+def clear_label_position(position, extent, blocked, gap):
+    """Move a label past local obstacles in one ordered pass."""
+    before, after = extent
+    for a, b in blocked:
+        if position + after + gap > a and position - before - gap < b:
+            position = b + before + gap
+    return position
+
+
+def label_obstacles(x, label, bands, origin, direction, circles=()):
+    """Project only horizontally intersecting local obstacles onto Y.
+
+    Ring obstacles use the circle chord at the closest point of the ink's
+    horizontal interval. This avoids reserving empty corners of ring bounds.
+    """
+    left, right = x + label.left, x + label.right
+    result = []
+    for x1, x2, y1, y2 in bands:
+        if left < x2 and right > x1:
+            a, b = direction * (y1 - origin), direction * (y2 - origin)
+            result.append((min(a, b), max(a, b)))
+    for cx, cy, rx, ry in circles:
+        dx = max(left - cx, cx - right, 0.)
+        if dx < rx:
+            half = ry * math.sqrt(max(0., 1. - (dx / rx) ** 2))
+            centre = direction * (cy - origin)
+            result.append((centre - half, centre + half))
+    return sorted(result)
+
+
+def label_position_free(position, extent, blocked, gap):
+    before, after = extent
+    return all(position + after + gap <= a + 1e-12 or
+               position - before - gap >= b - 1e-12 for a, b in blocked)
+
+
+def align_name_blocks(pair, gap, max_shift):
+    """Align equal-length names when either existing block is safe for both."""
+    if len(pair) != 2:
+        return
+    a, b = pair
+    pa, pb = a['name_dist'], b['name_dist']
+    if not pa or len(pa) != len(pb) or max(abs(x-y) for x,y in zip(pa,pb)) > max_shift:
+        return
+    if pa == pb:
+        return
+    for candidate in (pa, pb):
+        if all(all(label_position_free(d, extent, bands, gap)
+                   for d, extent, bands in zip(candidate, person['name_extents'], person['name_bands']))
+               and all(candidate[j] - candidate[j-1] >= person['name_extents'][j-1][1] +
+                       person['name_extents'][j][0] + .15 * gap - 1e-12
+                       for j in range(1, len(candidate)))
+               and candidate[0] >= person['name_extents'][0][0] + gap - 1e-12
+               for person in pair):
+            a['name_dist'] = b['name_dist'] = candidate
+            return
+
+
+def place_couple_metadata(pair, h, gap, my, child_bands, circles, xgap):
+    """Place at most three semantic rows, jointly, without a layout search.
+
+    Start from the original pitch. Each line is tested against its own local
+    obstacles, rather than fitting the whole block into a single free band.
+    Align corresponding rows if a small downward shift is safe for both.
+    Only an age displaced by children gets two optional horizontal anchors.
+    """
+    pitch = .040 * h
+    align_limit = pitch
+    for person in pair:
+        person['placed'] = []
+    for kind in (0, 1, 2):
+        candidates = []
+        for person in pair:
+            line = person['meta'].get(kind)
+            if line is None:
+                continue
+            mx, label, ideal, blocked = line
+            extent = (label.above, label.below)
+            lower = max(ideal, extent[0] + gap)
+            compact = lower
+            if person['placed']:
+                prev, _, prev_label, prev_ideal = person['placed'][-1]
+                separation = prev_label.below + label.above + .15 * gap
+                compact = max(lower, prev + separation)
+                lower = max(compact, prev + ideal - prev_ideal)
+            pos = clear_label_position(lower, extent, blocked, gap)
+            # A small pitch reduction may fit between two actual obstacles.
+            if compact < lower and pos > lower + gap:
+                trial = clear_label_position(compact, extent, blocked, gap)
+                if trial < lower and lower - trial <= align_limit:
+                    pos = trial
+            # Ages remain centred unless children would force a conspicuous
+            # vertical gap. Try the nearest clear anchor on either side of
+            # the intersecting child glyphs; never leave this person's width.
+            if kind == 2 and pos > lower + .55 * pitch and child_bands:
+                hits = [(a,b) for a,b,lo,hi in child_bands
+                        if lower + extent[1] + gap > my-hi
+                        and lower - extent[0] - gap < my-lo]
+                if any(mx + label.left < b and mx + label.right > a for a,b in hits):
+                    left = min(a for a,b in hits)
+                    right = max(b for a,b in hits)
+                    anchors = (left - label.right - xgap, right - label.left + xgap)
+                    for anchor in sorted(anchors, key=lambda a: abs(a - mx)):
+                        if (anchor + label.left < person['left'] + xgap or
+                                anchor + label.right > person['right'] - xgap):
+                            continue
+                        trial_bands = label_obstacles(anchor, label, person['bands'], my, -1, circles)
+                        trial = clear_label_position(lower, extent, trial_bands, gap)
+                        if trial < pos - gap:
+                            mx, blocked, pos = anchor, trial_bands, trial
+            candidates.append((person, pos, mx, label, ideal, blocked))
+        if len(candidates) == 2:
+            common = max(c[1] for c in candidates)
+            # When death dates already align, allow an age a slightly larger
+            # downward adjustment across a partner's lower box boundary.
+            # Keep the original bound for all other rows and compact spacing.
+            row_limit = align_limit
+            difference = abs(candidates[0][1] - candidates[1][1])
+            if kind == 2 and align_limit < difference <= 1.25 * pitch:
+                a, b = candidates[0][0], candidates[1][0]
+                if (1 in a['meta'] and 1 in b['meta'] and
+                        abs(a['placed'][-1][0] - b['placed'][-1][0]) <= 1e-12):
+                    row_limit = 1.25 * pitch
+            if (0. < difference <= row_limit and
+                    all(label_position_free(common, (c[3].above, c[3].below), c[5], gap)
+                        for c in candidates)):
+                candidates = [(person, common, mx, label, ideal, bands)
+                              for person, _, mx, label, ideal, bands in candidates]
+        for person, pos, mx, label, ideal, _ in candidates:
+            person['placed'].append((pos, mx, label, ideal))
+
+
+def shift_dates_right(person, w, my, circles, gap, xgap):
+    """Increase the left date margin without changing any vertical positions."""
+    # place_couple_metadata emits rows in semantic order (birth, death, age).
+    indices = [i for i, kind in enumerate(sorted(person['meta'])) if kind in (0, 1)]
+    if not indices:
+        return
+    placed = person['placed']
+    # Both dates retain their common left anchor. Use the existing ink bounds
+    # to avoid clipping in unusually narrow boxes or with large fonts.
+    shift = min(.030 * w, person['right'] - xgap -
+                max(placed[i][1] + placed[i][2].right for i in indices))
+    if shift <= 0.:
+        return
+    # Keep the V058 vertical placement exactly as it is. If the proposed
+    # horizontal adjustment introduces a local collision, keep the old anchor.
+    for i in indices:
+        pos, mx, label, _ideal = placed[i]
+        if not label_position_free(pos, (label.above, label.below),
+                                   label_obstacles(mx + shift, label, person['bands'],
+                                                   my, -1, circles), gap):
+            return
+    for i in indices:
+        pos, mx, label, ideal = placed[i]
+        placed[i] = (pos, mx + shift, label, ideal)
 
 
 def marriage_level(row, births, base, life, ymax, max_age):
@@ -1075,6 +1257,8 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
     # Widen only the person boxes, not the comparative child glyphs.
     cw = layout.box_width / layout.max_children
     anchors = {}
+    child_bands = []
+    child_pad = p.stroke_width(.85) / (2 * p.w) if visible else 0.
     ids = row.get('child_ids', [])
     focus_id = row.get('focus_child_id') if generation == 0 else None
     focus_index = ids.index(focus_id) if focus_id and focus_id in ids else None
@@ -1107,6 +1291,12 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
                 p.triangle([(cx, bottom), (cx + width / 2, bottom + triangle), (cx - width / 2, bottom + triangle)], color, lw=.8 * scale)
             elif st == 'c':
                 p.triangle([(cx, bottom + triangle), (cx + width / 2, bottom), (cx - width / 2, bottom)], color, lw=.8 * scale)
+            # Reserve the actual drawn rectangle/triangle envelope, not the
+            # maximum sibling height across the entire strip.
+            glyph_low = (bottom if st in ('a', 'g', 'c') else
+                         base - height * CHILD_BAR_FRACTIONS.get(st, .33))
+            pad = child_pad * scale
+            child_bands.append((cx - width / 2 - pad, cx + width / 2 + pad, glyph_low, base))
             if focused:
                 name = str(row.get('focus_child_name') or '')
                 if name:
@@ -1174,8 +1364,8 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
                 low, high = box_bounds[side]
                 ancestry_marker(p, x0 + (i + .5) * w / 2, max(high, low + .001), w)
     if known_wedding:
-        # Preserve the visibility of known dates even in deep trees.
-        p.line([(x0, my), (x0 + w, my)], lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
+        # Use the same generation scaling as the box outlines.
+        p.line([(x0, my), (x0 + w, my)], lw=UNION_LINE_WEIGHT)
 
     def rings(yy):
         r = min(layout.box_width, h) * .035
@@ -1206,29 +1396,49 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
     if has and status in ('D', 'A') and split is not None and known:
         sy = ordinate(split)
         if row.get('cas_split_c') == 's':
-            p.line([(x0, sy), (x0 + w, sy)], dashed=True, lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
+            p.line([(x0, sy), (x0 + w, sy)], dashed=True, lw=UNION_LINE_WEIGHT)
     elif has and status in ('D', 'A') and known:
         endpoint = min((v for v in ends if v is not None), default=ymax)
         ref = wedding if wedding is not None else max(known) + 25
         sy = base + ((ymax - endpoint) + (endpoint - ref) * .3) * life / layout.max_age
     if sy is not None:
         r = rings(sy)
-        p.line([(x - r * 1.45, sy + r * .30), (x + r * 1.45, sy - r * .30)], lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
+        p.line([(x - r * 1.45, sy + r * .30), (x + r * 1.45, sy - r * .30)], lw=UNION_LINE_WEIGHT)
     # Keep the original font scale: extra width is for longer names.
     fs = min(14, max(2.6, layout.box_width * 1600 * .092)) * p.options['font_factor']
     ds = fs * .78
 
-    # Convert nominal text size to normalized height. The conservative
-    # envelope covers ordinary Sans ascenders/descenders without a new
-    # Pango layout for every line. The gap also scales with the font.
+    # Clearance includes half the actual union stroke; text uses its measured
+    # ink rather than an estimated font-height envelope.
     unit = p.scale / p.h
-    gap = max(.004 * h, .12 * ds * unit)
+    gap = max(.004 * h, .12 * ds * unit,
+              p.stroke_width(UNION_LINE_WEIGHT) / (2 * p.h))
+    common_bands = child_bands.copy()
+    circles = []
+    if has:
+        r = min(layout.box_width, h) * .035
+        rx = r + p.stroke_width(UNION_LINE_WEIGHT) / (2 * p.w)
+        ry = rx * p.w / p.h
+        for yy in (my, sy):
+            if yy is not None:
+                circles.extend(((x - .6*r, yy, rx, ry), (x + .6*r, yy, rx, ry)))
+        if sy is not None and split is not None and row.get('cas_split_c') == 's':
+            common_bands.append((x0, x0 + w, sy, sy))
+    pair = []
 
     for i, side in enumerate(('h', 'm')):
         if not row.get('id_' + side):
             continue
         xx = x0 + w * (.25 + i * .5)
         low, high = box_bounds.get(side, (base, base + life))
+        high = max(high, low + .001)
+        # Only the current person's own box, plus shared local glyphs.
+        left, right = xx - w * .25, xx + w * .25
+        bands = common_bands + [(left, right, low, low), (left, right, high, high)]
+        if top_generation and has_known_parent(row, side):
+            marker = ancestry_marker_size(w)
+            bands.append((xx - .34 * marker, xx + .34 * marker,
+                          high + .14 * marker, high + 1.14 * marker))
         if generation in (0, 1):
             first, last = extended_name(row.get('nome_' + side), p.options['name_length'],
                                         row.get('name_parts_' + side),
@@ -1239,9 +1449,22 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
         name_lines = [line for line in (first, last) if line]
         name_ideal = ([.060 * h] if len(name_lines) == 1 else
                       [.036 * h, .086 * h] if name_lines else [])
-        name_dist, name_half = name_block_distances(name_ideal, fs * unit,
-                                                    low - my, high - my, gap)
-        name_positions = [my + d for d in reversed(name_dist)]
+        # Prepare in bottom-to-top order, then reuse the same layouts to paint.
+        names = [p.prepare_text(line, fs, max_width=w * .46) for line in reversed(name_lines)]
+        name_extents = [(label.below, label.above) for label in names]
+        # Names lie above the union level; in the usual case the child
+        # strip is entirely below it and need not be projected at all.
+        name_local_bands = bands[len(child_bands):] if base <= my else bands
+        name_bands = [label_obstacles(xx, label, name_local_bands, my, 1, circles) for label in names]
+        name_blocked = sorted({band for obstacles in name_bands for band in obstacles})
+        name_dist = fit_label_block(name_ideal, name_extents, max(0., low - my),
+                                    high - my, name_blocked, gap)
+        if name_dist is None:
+            # Keep both lines together above the box; do not cross its top or
+            # the ancestry marker. This is a local fallback, not global packing.
+            top = max(0., high - my)
+            name_dist = fit_label_block(name_ideal, name_extents, top,
+                                        float('inf'), name_blocked, gap)
         birth, ending = births[i], ends[i]
         bc = row.get('nasc_' + side + '_c')
         ec = row.get('last_' + side + '_c')
@@ -1250,30 +1473,61 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
         dt = year_text(ending, ec, living, year)
         meta_lines = []
         if bt and p.options['show_dates']:
-            meta_lines.append(('left', _('b.') + ' ' + bt, ds))
+            meta_lines.append((0, 'left', _('b.') + ' ' + bt, ds))
         if dt and p.options['show_dates']:
-            meta_lines.append(('left', _('d.') + ' ' + dt, ds))
+            meta_lines.append((1, 'left', _('d.') + ' ' + dt, ds))
         if (p.options['show_ages'] and birth is not None and ending is not None and bc in ('s', 'e', 'c')
                 and (ec in ('s', 'e') or living)):
             mark = '~' if bc == 'e' or ec == 'e' else ''
-            meta_lines.append(('center', f'({mark}{int(ending-birth)})', ds * .89))
-        meta_ideal = [(.042 + .040 * j) * h for j in range(len(meta_lines))]
-        meta_halves = [.62 * size * unit for _align, _text, size in meta_lines]
-        meta_dist = label_distances(meta_ideal, meta_halves,
-                                    (my - high, my - low), gap)
-        meta_positions = [my - d for d in meta_dist]
-        if name_positions:
-            top_name = max(name_positions) + name_half
-            bottom_name = min(name_positions) - name_half
-            p.target(row['id_' + side], xx - w * .23, bottom_name, w * .46,
+            meta_lines.append((2, 'center', f'({mark}{int(ending-birth)})', ds * .89))
+        meta = {}
+        for j, (kind, align, text, size) in enumerate(meta_lines):
+            mx = xx - w * .195 if align == 'left' else xx
+            label = p.prepare_text(text, size, align, w * (.42 if align == 'left' else .46))
+            meta[kind] = (mx, label, (.042 + .040 * j) * h,
+                          label_obstacles(mx, label, bands, my, -1, circles))
+        # A tiny outward movement of BOTH date anchors can avoid a ring
+        # without wasting an entire row or breaking their left alignment.
+        # Do this only if an actual date at its preferred level meets a ring.
+        if sy is not None and meta and circles:
+            dates = [meta[k] for k in (0, 1) if k in meta]
+            ring_hit = any(not label_position_free(ideal, (label.above, label.below), blocked, gap)
+                           and not label_position_free(ideal, (label.above, label.below),
+                               label_obstacles(mx, label, (), my, -1, circles), gap)
+                           for mx, label, ideal, blocked in dates)
+            if dates and ring_hit:
+                xgap = gap * p.h / p.w
+                ring_left = min(cx - rx for cx, cy, rx, ry in circles)
+                ring_right = max(cx + rx for cx, cy, rx, ry in circles)
+                ink_left = min(mx + label.left for mx, label, ideal, blocked in dates)
+                ink_right = max(mx + label.right for mx, label, ideal, blocked in dates)
+                shift = (min(0., ring_left - xgap - ink_right) if side == 'h' else
+                         max(0., ring_right + xgap - ink_left))
+                if (0. < abs(shift) <= .04 * w and
+                        ink_left + shift >= left + xgap and ink_right + shift <= right - xgap):
+                    for k in (0, 1):
+                        if k in meta:
+                            mx, label, ideal, blocked = meta[k]
+                            mx += shift
+                            meta[k] = (mx, label, ideal,
+                                       label_obstacles(mx, label, bands, my, -1, circles))
+        pair.append(dict(side=side, xx=xx, left=left, right=right, bands=bands,
+                         names=names, name_dist=name_dist, name_extents=name_extents,
+                         name_bands=name_bands, meta=meta))
+    align_name_blocks(pair, gap, .025 * h)
+    place_couple_metadata(pair, h, gap, my, child_bands, circles, gap * p.h / p.w)
+    for person in pair:
+        shift_dates_right(person, w, my, circles, gap, gap * p.h / p.w)
+        xx, names, name_dist = person['xx'], person['names'], person['name_dist']
+        if names:
+            bottom_name = min(my + d - label.below for d, label in zip(name_dist, names))
+            top_name = max(my + d + label.above for d, label in zip(name_dist, names))
+            p.target(row['id_' + person['side']], xx - w * .23, bottom_name, w * .46,
                      top_name - bottom_name, 'label')
-        for y, line in zip(name_positions, name_lines):
-            p.text(xx, y, line, fs, max_width=w * .46)
-        for y, (align, label, size) in zip(meta_positions, meta_lines):
-            if align == 'left':
-                p.text(xx - w * .195, y, label, size, 'left', w * .42)
-            else:
-                p.text(xx, y, label, size, max_width=w * .46)
+        for d, label in reversed(list(zip(name_dist, names))):
+            p.draw_prepared(xx, my + d, label)
+        for d, mx, label, _ideal in person['placed']:
+            p.draw_prepared(mx, my - d, label)
     return Geometry(my, anchors, child_bottom)
 
 
@@ -1559,7 +1813,7 @@ def annotation_layout(p, opts, bottom=.015):
             while last and not p.text_fits(last + '…', size, available_width):
                 last = last[:-1].rstrip()
             lines[-1] = last + '…'
-    top = min(1. - margin, max(1. - opts['annotation_anchor_y'] / 100.,
+    top = min(1. - margin, max(opts['annotation_anchor_y'] / 100.,
                                bottom + len(lines) * step))
     return x, top, step, size, lines
 
@@ -1583,6 +1837,17 @@ def paint_plot_footer(p, payload, opts, root_left, root_right, corner_top):
     for i, line in enumerate(lines):
         y = top - (i + .5) * step
         p.text(x, y, line, size, align='left')
+
+
+def fit_preview_title(p, title, size, max_width=.96):
+    """Fit the full title, with a bounded fallback for unusual font metrics."""
+    for _attempt in range(128):
+        if p.text_fits(title, size, max_width):
+            return size, True
+        if size <= .01:
+            break
+        size = max(.01, size * .9)
+    return size, False
 
 
 def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True, hit_regions=None):
@@ -1612,8 +1877,7 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
         title = root_title(rows[0])
         title_size = min(16 * opts['title_font_factor'], .10 * h / title_painter.scale)
         if opts['show_title']:
-            while not title_painter.text_fits(title, title_size, .96):
-                title_size *= .9
+            title_size, title_fits = fit_preview_title(title_painter, title, title_size)
             title_px = title_size * title_painter.scale
             band = max(.045 * h, 2.4 * title_px)
         else:
@@ -1654,7 +1918,8 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
         finally:
             cr.restore()
         if opts['show_title']:
-            title_painter.text(.5, 1 - band / (2 * h), title, title_size)
+            title_painter.text(.5, 1 - band / (2 * h), title, title_size,
+                               max_width=None if title_fits else .96)
         root = lay.positions[0]
         root_left = (tx + tw * (root.x - lay.width_at(0) / 2)) / w
         root_right = (tx + tw * (root.x + lay.width_at(0) / 2)) / w
@@ -2004,12 +2269,12 @@ def paint_legend(cr, width, height, pango=None, options=None):
         ancestry_marker(p, .39, mt, right - left, scale=2.0, equilateral=True)
         p.text(.43, .900, _('Known biological parent(s)'), 12, 'left', .55)
         wedding, divorce = .765, .64
-        p.line([(left, wedding), (right, wedding)], lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
-        p.line([(left, divorce), (right, divorce)], dashed=True, lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
+        p.line([(left, wedding), (right, wedding)], lw=UNION_LINE_WEIGHT)
+        p.line([(left, divorce), (right, divorce)], dashed=True, lw=UNION_LINE_WEIGHT)
         for yy in (wedding, divorce):
             p.circle(mid - .008, yy, .013, male)
             p.circle(mid + .008, yy, .013, female)
-        p.line([(mid - .019, divorce + .009), (mid + .019, divorce - .009)], lw=UNION_LINE_WEIGHT, min_width=UNION_MIN_WIDTH)
+        p.line([(mid - .019, divorce + .009), (mid + .019, divorce - .009)], lw=UNION_LINE_WEIGHT)
         p.text(.39, .805, _('Husband'), 15)
         p.text(.59, .805, _('Wife'), 15)
         for xx, birth, death in ((.315, '1900', '?'), (.515, '1910', '1970')):

@@ -27,8 +27,9 @@ The visualization can also help identify inconsistencies in genealogical data.
 - The CFT is organized around couples, although individual ancestors can also be represented. A marriage record is not required.
 - When the selected person has no recorded partner, their biological parents are used as the root couple, and the selected person is highlighted among their children. If neither couple is available, an explanatory message is displayed.
 - Only biological parent–child relationships (Birth in Gramps) are represented. Adoptive, step and unknown relationships are excluded.
-- Select a person in the People, Relationships or Charts view. If the person has multiple partners, choose the desired couple from the drop-down list.
+- Select a person in the People, Relationships or Charts view. The drop-down list contains the unions of both members of the displayed root couple. Choose another union to display its CFT.
 - Select the number of ancestor generations to display. The CFT can display the root couple plus up to six ancestor generations, although four or fewer ancestor generations are recommended for legibility.
+- A progress bar is displayed while preparing a new CFT. The reading process is interrupted when a new selection replaces the current request.
 - Use **Open window** to explore the CFT in a larger, independent window.
 
 ## Exploring the tree
@@ -56,7 +57,7 @@ Some settings are particularly useful:
 - **Use Gramps gender colors:** replaces the original CFT colors with those configured in Gramps.
 - **Years per generation box:** controls the time scale of the visualization. Increasing this value reduces the height of lifespan boxes.
 - **Maximum assumed lifespan (years):** defines the age beyond which a person without a recorded death is presumed deceased. The default is 95 years.
-- **Annotation:** allows you to add custom text to the visualization and control its position, width and font size. The annotation is a global setting and is not associated with a specific family tree or individual.
+- **Annotation:** allows you to add custom text to the visualization and control its position, width and font size. Anchor Y increases from bottom to top. The annotation is a global setting and is not associated with a specific family tree or individual.
 
 ![Settings: Annotation tab](media/SettingsAnnotation.png)
 

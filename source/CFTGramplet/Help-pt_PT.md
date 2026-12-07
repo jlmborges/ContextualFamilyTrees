@@ -27,8 +27,9 @@ A visualização pode também ajudar a identificar inconsistências nos dados ge
 - A CFT está organizada em torno de casais, embora também seja possível representar antepassados individuais. Não é necessário existir um registo de casamento.
 - Quando o indivíduo selecionado não tem parceiro registado, os seus pais biológicos são utilizados como casal de raiz e o indivíduo é destacado entre os filhos. Se nenhum dos casais estiver identificado, é apresentada uma mensagem explicativa.
 - Apenas são representadas as relações biológicas entre pais e filhos (Nascimento no Gramps). As relações adotivas, com padrastos ou madrastas, e as relações desconhecidas são excluídas.
-- Selecione um indivíduo na vista de Indivíduos, Relações ou Gráficos. Se tiver vários parceiros, escolha o casal pretendido na lista pendente.
+- Selecione um indivíduo na vista de Indivíduos, Relações ou Gráficos. A lista pendente contém as uniões dos dois membros do casal de raiz apresentado. Escolha outra união para apresentar a respetiva CFT.
 - Selecione o número de gerações de antepassados a apresentar. A CFT permite apresentar o casal de raiz e até seis gerações de antepassados, embora se recomendem quatro ou menos gerações de antepassados para facilitar a leitura.
+- Durante a preparação de uma nova CFT, é apresentada uma barra de progresso. A leitura é interrompida quando uma nova seleção substitui o pedido em curso.
 - Utilize **Abrir janela** para explorar a CFT numa janela independente de maiores dimensões.
 
 ## Explorar a árvore
@@ -56,7 +57,7 @@ Algumas opções são particularmente úteis:
 - **Usar as cores de sexo do Gramps:** substitui as cores originais da CFT pelas cores configuradas no Gramps.
 - **Anos por caixa de geração:** controla a escala temporal da visualização. Aumentar este valor reduz a altura das caixas que representam a duração de vida.
 - **Longevidade máxima presumida (anos):** define a idade acima da qual se presume que um indivíduo sem óbito registado já faleceu. O valor predefinido é de 95 anos.
-- **Anotação:** permite acrescentar texto à visualização e definir a sua posição, largura e tamanho de letra. A anotação é uma definição global e não está associada a uma árvore genealógica ou a um indivíduo específico.
+- **Anotação:** permite acrescentar texto à visualização e definir a sua posição, largura e tamanho de letra. A coordenada Y aumenta de baixo para cima. A anotação é uma definição global e não está associada a uma árvore genealógica ou a um indivíduo específico.
 
 ![Definições: separador de anotação](media/SettingsAnnotation.png)
 
