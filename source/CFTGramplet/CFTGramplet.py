@@ -63,7 +63,7 @@ from cft_gramps_adapter import (SNAPSHOTS, ReadMetrics, MeasuredDatabase,
                                 diagnostic_print, flush_diagnostics, phase_trace, PROFILE_SNAPSHOT, ScopedReader)
 from cft_person_details import details
 from cft_cairo_renderer import (paint, hit_person, layout_for, visual_options, DEFAULT_OPTIONS,
-                                paint_legend, export_file, export_options, validate_export, ASPECT, display_name,
+                                paint_legend, export_file, export_options, validate_export, ASPECT, LEGEND_ASPECT, display_name,
                                 PAPER_PRESETS, PAPER_LABELS, DEFAULT_EXPORT, page_dimensions, export_name_suffix, max_dpi, MAX_SIDE,
                                 MIN_DPI, MAX_DPI, LARGE_IMAGE_PIXELS, custom_unit_scale,
                                 PAPER_DOI_URL, GRAMPS_COLOR_KEYS,
@@ -78,9 +78,10 @@ if PERFORMANCE_DIAGNOSTICS:
 class ZoomControls:
     """One independent view per canvas. No effect on the exported scene."""
 
-    def __init__(self, canvas, active=False, on_person=None, show_hints=True, on_root=None):
+    def __init__(self, canvas, active=False, on_person=None, show_hints=True, on_root=None, *, legend=False):
         self.canvas = canvas
-        self.view = Viewport(aspect=ASPECT)
+        self.legend = legend
+        self.view = Viewport(aspect=LEGEND_ASPECT if legend else ASPECT)
         self.active = active
         self.drag = None
         self.press_origin = None
@@ -103,7 +104,8 @@ class ZoomControls:
         self.minus.set_tooltip_text(_("Zoom out"))
         self.plus.set_tooltip_text(_("Zoom in"))
         # xgettext:no-python-format
-        self.fit_button.set_tooltip_text(_("Show the entire CFT (100%)"))
+        self.fit_button.set_tooltip_text(_("Show the entire legend") if legend else
+                                         _("Show the entire CFT (100%)"))
         for widget in (self.minus, self.percent, self.plus, self.fit_button):
             self.toolbar.pack_start(widget, False, False, 0)
         self.minus.connect("clicked", lambda *_: self.zoom_by(-1))
@@ -125,9 +127,9 @@ class ZoomControls:
 
     def set_interaction_hints(self, enabled):
         """Toggle only the canvas interaction hint, not control tooltips."""
-        self.canvas.set_tooltip_text(
-            _("Click for details; double-click to change root; scroll to zoom; drag to pan.")
-            if enabled else None)
+        hint = (_("Scroll to zoom; drag to pan.") if self.legend else
+                _("Click for details; double-click to change root; scroll to zoom; drag to pan."))
+        self.canvas.set_tooltip_text(hint if enabled else None)
         self.canvas.set_has_tooltip(bool(enabled))
 
     def update_buttons(self):
@@ -309,7 +311,6 @@ class ZoomControls:
 
 # Gramps lifecycle, scene management and application dialogs.
 class CFTGramplet(Gramplet):
-    HEADER = "Contextual Family Trees — v0.9.0"
 
     MIN_GENERATIONS = MIN_GENERATIONS
     MAX_GENERATIONS = MAX_GENERATIONS
@@ -975,7 +976,7 @@ class CFTGramplet(Gramplet):
         row = scene['couples'][0]
         def short_name(name, parts):
             if parts and len(parts) >= 3 and not parts[2]:
-                parts = parts[:2]
+                parts = (*parts[:2], None, *parts[3:])
             # Reuse the renderer's first-given/last-surname selection, without
             # the length-based abbreviations used inside graphical boxes.
             words = display_name(name, sys.maxsize, parts)
@@ -1255,7 +1256,7 @@ class CFTGramplet(Gramplet):
         """Edit shared visual preferences without modifying genealogy records."""
         dlg = self._dialog(_("CFT — Visual settings"))
         dlg.add_button(_("Restore defaults"), 1).set_tooltip_text(
-            _('Reset all visual settings to their reference values. Select OK to apply.'))
+            _('Restore visual defaults except interaction hints. Select OK to apply.'))
         dlg.add_button(_("Cancel"), Gtk.ResponseType.CANCEL).set_tooltip_text(_('Close without applying changes.'))
         dlg.add_button(_("OK"), Gtk.ResponseType.OK).set_tooltip_text(_('Apply and save these settings for all CFT views.'))
         dlg.set_default_response(Gtk.ResponseType.OK)
@@ -1346,10 +1347,12 @@ class CFTGramplet(Gramplet):
                             'In generations 0 and 1, full words may be retained when space permits.')),
             'line_factor': _('Adjust the thickness of box outlines, date lines and arrow shafts. 1.0 is the default; known date lines retain a minimum visible thickness.'),
             'arrow_curvature': _('Adjust the curvature of short connecting arrows. 1.0 is the reference curvature. Larger values generally produce more curved connectors.'),
-            # xgettext:no-python-format
-            'long_arrow_curvature': _('Adjust the curvature of long connecting arrows (horizontal span at least 18% of the normalized tree width), including many pedigree-collapse links. 1.0 is the reference curvature.'),
+            'long_arrow_curvature': _('Adjust the curvature of arrows outside the normal binary tree template whose horizontal span exceeds four individual destination box widths. 1.0 is the reference curvature.'),
+            'long_arrow_offset_x': _('Move the second control point of direct long arrows horizontally, relative to the destination couple width. Positive values move it away from the destination; negative values bring it closer. Zero preserves the automatic horizontal position.'),
+            'long_arrow_offset_y': _('Move the second control point of direct long arrows vertically, relative to the generation box height. Positive values raise the curve; negative values lower it. Zero preserves the automatic vertical position.'),
             'arrow_return_clearance': (_('Controls the lateral clearance of arrows that curve back to reach the target box. '
-                                       'Increase to give the return curve more room. Normal arrows are unchanged.')),
+                                       'Increase to give the return curve more room. Normal arrows are unchanged.') + ' ' + _('Only long arrows with a return are affected.')),
+            'arrow_return_vertical_clearance': (_('Controls the vertical amplitude of arrows that curve back to reach the target box. 1.0 is the reference amplitude. Normal arrows are unchanged.') + ' ' + _('Only long arrows with a return are affected.')),
             'arrowhead_factor': _('Adjust the size of arrowheads independently of the arrow shafts. 1.0 is the reference size; smaller values reduce it and larger values increase it.'),
             'ring_alpha': _('Adjust the opacity of the filled marriage and divorce rings. 0 is transparent and 1 is opaque; outlines remain visible.'),
             'missing_dot_factor': _('Adjust the size of dots marking missing or estimated dates. 1.0 is the reference size.'),
@@ -1371,7 +1374,10 @@ class CFTGramplet(Gramplet):
             ('line_factor', _('Line width factor'), .5, 3., .1, 1),
             ('arrow_curvature', _('Short arrow curvature'), 0., 2.5, .1, 1),
             ('long_arrow_curvature', _('Long arrow curvature'), 0., 2.5, .1, 1),
-            ('arrow_return_clearance', _('Arrow return clearance factor'), 0., 2.5, .1, 1),
+            ('long_arrow_offset_x', _('Long arrow offset X'), -1., 1., .1, 1),
+            ('long_arrow_offset_y', _('Long arrow offset Y'), -1., 1., .1, 1),
+            ('arrow_return_clearance', _('Arrow return horizontal clearance'), 0., 2.5, .1, 1),
+            ('arrow_return_vertical_clearance', _('Arrow return vertical clearance'), 0., 2.5, .1, 1),
             ('arrowhead_factor', _('Arrowhead size factor'), .3, 2., .1, 2),
             ('ring_alpha', _('Ring opacity'), 0., 1., .05, 2),
             ('missing_dot_factor', _('Missing date dot size factor'), .25, 2., .05, 2),
@@ -1405,8 +1411,8 @@ class CFTGramplet(Gramplet):
                            else str(self.visual['couple_time_span']))
         for widget in (span_label, span):
             widget.set_tooltip_text(tips['couple_time_span'])
-        geometry_grid.attach(span_label, 0, 8, 1, 1)
-        geometry_grid.attach(span, 1, 8, 1, 1)
+        geometry_grid.attach(span_label, 0, 11, 1, 1)
+        geometry_grid.attach(span, 1, 11, 1, 1)
 
         # Native GTK font chooser: select only the family; keep CFT sizes separate.
         font_label = Gtk.Label(label=_('Font family'))
@@ -1522,9 +1528,9 @@ class CFTGramplet(Gramplet):
             controls[key] = check
         check = Gtk.CheckButton(label=_('Use Gramps gender colors'))
         check.set_active(self.visual['use_gramps_colors'])
-        check.set_tooltip_text(_('Use the male, female and unknown sex colors from Gramps. '
-                                 'When unchecked, use the original CFT colors.'))
-        geometry_grid.attach(check, 0, 9, 2, 1)
+        check.set_tooltip_text(_('Use the gender colors from Gramps. '
+                                 'When unchecked, use the CFT colors.'))
+        geometry_grid.attach(check, 0, 12, 2, 1)
         controls['use_gramps_colors'] = check
         dlg.show_all()
         try:
@@ -1532,6 +1538,8 @@ class CFTGramplet(Gramplet):
                 response = dlg.run()
                 if response == 1:
                     for key, widget in controls.items():
+                        if key == 'show_interaction_hints':
+                            continue  # Preserve the current checkbox, including unsaved edits.
                         if isinstance(widget, Gtk.CheckButton):
                             widget.set_active(DEFAULT_OPTIONS[key])
                         else:
@@ -1561,7 +1569,7 @@ class CFTGramplet(Gramplet):
             dlg.destroy()
 
     def show_legend(self, *_args):
-        """Open the standalone legend with the current color preferences."""
+        """Open the standalone legend with independent zoom and pan."""
         dlg = self._dialog(_("CFT — Legend"))
         dlg.add_button(_("Close"), Gtk.ResponseType.CLOSE)
         dlg.set_default_size(660, 760)
@@ -1569,10 +1577,24 @@ class CFTGramplet(Gramplet):
         canvas.set_size_request(360, 415)
         canvas.set_hexpand(True)
         canvas.set_vexpand(True)
+        zoom = ZoomControls(canvas, active=True, legend=True,
+                            show_hints=self.visual['show_interaction_hints'])
+
         def draw(widget, cr):
-            paint_legend(cr, widget.get_allocated_width(), widget.get_allocated_height(), _PANGO, self.visual)
+            w, h = widget.get_allocated_width(), widget.get_allocated_height()
+            zoom.view.resize(w, h)
+            cr.save()
+            try:
+                cr.rectangle(0, 0, w, h)
+                cr.clip()
+                zoom.view.apply(cr)
+                paint_legend(cr, w, h, _PANGO, self.visual)
+            finally:
+                cr.restore()
             return False
+
         canvas.connect("draw", draw)
+        dlg.get_content_area().pack_start(zoom.toolbar, False, False, 0)
         dlg.get_content_area().pack_start(canvas, True, True, 0)
         dlg.show_all()
         try:

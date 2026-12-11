@@ -51,10 +51,17 @@ Hover over each setting for a brief explanation.
 
 ![Settings: Geometry & dates tab](media/SettingsGeometry.png)
 
+*In this example, long arrow curvature is 1.2 and both return clearances are zero. The default for each of these three settings is 1.0.*
+
 Some settings are particularly useful:
 
 - **Font family:** uses the Gramps interface font by default. Uncheck **Gramps default** and click the font name to search for and select another installed font. The selected font is used in the CFT, legend and exports.
-- **Use Gramps gender colors:** replaces the original CFT colors with those configured in Gramps.
+- **Use Gramps gender colors** applies the active Gramps palette to person boxes, child symbols and rings. The CFT palette uses pale yellow for **Other** and white for **Unknown**. Both appear separately in the legend. A dashed white box has a separate meaning: insufficient dates to draw the lifespan.
+- **Restore defaults** resets the visual settings, including the annotation text. **Show interaction hints** keeps its current checkbox state. Select **OK** to save the settings across views or **Cancel** to discard the changes.
+- **Call Name** in the primary Gramps name takes the place of the given names in person labels and the tree title. A compound Call Name is kept together and may be abbreviated to fit a box. If the field is empty, the CFT uses the recorded given names. The same preference applies to the highlighted child when the parental couple forms the root.
+- **Short arrow curvature / Long arrow curvature** (0–2.5, default 1.0). A link from a parent couple in its usual left or right position always uses short curvature. A displaced link uses long curvature only when its horizontal span exceeds four individual box widths at the destination. Other links, including shorter links within one displayed generation, use short curvature.
+- **Long arrow offset X / Long arrow offset Y** (−1 to +1, default 0). These move the second control point of a **direct long arrow**, after its automatic route has been chosen. Positive X moves the point away from the destination box on the arrival side. One X unit is the width of the destination couple. Positive Y raises the point, and one Y unit is the generation box height. Negative values move it in the opposite direction. These adjustments change the final bend and can bring it across a label. Set both offsets to zero to recover the automatic route.
+- **Arrow return horizontal clearance / Arrow return vertical clearance** (0–2.5, default 1.0). On a **long arrow that curves back** to enter the destination box, these factors scale the horizontal and vertical reach of the final bend independently. A value of 1 keeps the reference reach. With both factors at zero, the arrowhead follows the direction of the curve as it reaches the box.
 - **Years per generation box:** controls the time scale of the visualization. Increasing this value reduces the height of lifespan boxes.
 - **Maximum assumed lifespan (years):** defines the age beyond which a person without a recorded death is presumed deceased. The default is 95 years.
 - **Annotation:** allows you to add custom text to the visualization and control its position, width and font size. Anchor Y increases from bottom to top. The annotation is a global setting and is not associated with a specific family tree or individual.
@@ -63,11 +70,9 @@ Some settings are particularly useful:
 
 Settings are shared across the People, Relationships and Charts views and saved between sessions.
 
-Use **Restore defaults** to restore the original visualization settings.
-
 ## Understanding the visualization
 
-Use **Legend** to interpret the graphical elements of the CFT.
+Open **Legend** to interpret the symbols. Use the wheel or the +/− buttons to zoom. Once enlarged, drag to move around the legend. **Fit to window** returns to the complete legend at 100%. The tree keeps its own zoom and position.
 
 ![CFT Legend](media/Legend.png)
 
@@ -79,7 +84,7 @@ Use **Legend** to interpret the graphical elements of the CFT.
 - Child symbols provide information about offspring, partners and descendants, as well as infant and childhood mortality.
 - Reduced-height bars indicate recorded deaths in infancy (under 5 years) or during childhood (5–17 years).
 - A small grey triangle pointing upwards, above an individual in the top generation, indicates that at least one biological parent is recorded in the database but is beyond the displayed generations.
-- Arrows connect individuals across generations.
+- An arrow starts at a child symbol and points to that same person in a couple. When a couple appears in several branches, it is drawn once and the arrows lead to that displayed position.
 
 Estimated dates and lifespan assumptions are used for visualization purposes only and do not modify Gramps records.
 
@@ -99,7 +104,7 @@ Vector PDF exports are resolution-independent.
 
 The suggested file name includes the family tree name, abbreviated names of the selected individuals, number of generations and export format.
 
-The title, legend, annotation and source information can be customized.
+The export includes the tree and its visible title, footer and annotation. The legend opens in a separate window.
 
 ## Further reading and examples
 

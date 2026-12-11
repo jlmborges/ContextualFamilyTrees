@@ -50,22 +50,6 @@ def event_details(db, event):
     return date or '', place or ''
 
 
-def has_complete_couple(db, handle):
-    """Check whether the person can serve as a root with a recorded partner."""
-    if not db.has_person_handle(handle):
-        return False
-    person = db.get_person_from_handle(handle)
-    for fh in person.get_family_handle_list():
-        if not db.has_family_handle(fh):
-            continue
-        family = db.get_family_from_handle(fh)
-        father, mother = family.get_father_handle(), family.get_mother_handle()
-        if (father and mother and father != mother and handle in (father, mother)
-                and db.has_person_handle(father) and db.has_person_handle(mother)):
-            return True
-    return False
-
-
 def details(db, handle):
     """Read the selected person’s recorded events and marriage details.
 

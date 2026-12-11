@@ -32,7 +32,7 @@ from cft_cairo_renderer import visual_options, export_options
 MIN_GENERATIONS = 1
 MAX_GENERATIONS = 6
 DEFAULT_GENERATIONS = 2
-VISUAL_SCHEMA = 4
+VISUAL_SCHEMA = 5
 
 
 def normalize(raw):
@@ -76,6 +76,17 @@ def normalize(raw):
                     visual['annotation_anchor_y'] = 100. - max(0., min(100., old_y))
             except (ValueError, TypeError, OverflowError):
                 pass
+        if schema < 5:
+            # Keep the effective return geometry of explicitly saved factors.
+            # The new neutral factor 1.0 represents the former 1.5.
+            for key in ('arrow_return_clearance', 'arrow_return_vertical_clearance'):
+                if key in visual:
+                    try:
+                        old_factor = float(visual[key])
+                        if math.isfinite(old_factor):
+                            visual[key] = max(0., min(2.5, old_factor)) / 1.5
+                    except (ValueError, TypeError, OverflowError):
+                        pass
     return dict(generations=generations, visual_schema=VISUAL_SCHEMA,
                 visual=visual_options(visual),
                 last_export_dir=folder if isinstance(folder, str) and os.path.isdir(folder) else '',

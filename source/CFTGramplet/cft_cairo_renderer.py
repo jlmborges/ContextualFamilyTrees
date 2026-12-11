@@ -38,17 +38,21 @@ except ImportError:  # standalone use outside Gramps
 
 MALE = '#c9e6ed'
 FEMALE = '#ffa5a5'
+OTHER = '#fcf3d6'
+UNKNOWN = '#ffffff'
 BACKGROUND = '#ffffff'
-CFT_PALETTE = {'male_color': MALE, 'female_color': FEMALE, 'unknown_color': '#ffffff'}
+CFT_PALETTE = {'male_color': MALE, 'female_color': FEMALE, 'other_color': OTHER, 'unknown_color': UNKNOWN}
 GRAMPS_COLOR_KEYS = {
     'male_color': 'colors.male-alive',
     'female_color': 'colors.female-alive',
+    'other_color': 'colors.other-alive',
     'unknown_color': 'colors.unknown-alive',
 }
 INK = '#303030'
 STROKE = '#555555'
 UNION_LINE_WEIGHT = .9
 ASPECT = 1.618
+LEGEND_ASPECT = 660 / 760
 
 # Prefer a concrete installed family rather than a platform-dependent alias.
 # Helvetica is deliberately late because legacy versions can cause macOS issues.
@@ -122,7 +126,8 @@ def resolve_font_family(requested='', pango=None, families=None):
 # Shared visual preferences; export has a separate font-size setting.
 DEFAULT_OPTIONS = {
     'font_family': '', 'font_factor': 1.0, 'title_font_factor': 1.3, 'name_length': 7, 'line_factor': 1.0,
-    'arrow_return_clearance': 1.0,
+    'long_arrow_offset_x': 0.0, 'long_arrow_offset_y': 0.0,
+    'arrow_return_clearance': 1.0, 'arrow_return_vertical_clearance': 1.0,
     'arrow_curvature': 1.0, 'long_arrow_curvature': 1.0, 'arrowhead_factor': 1.0, 'ring_alpha': .45, 'missing_dot_factor': 1.0,
     'show_title': True, 'show_footer': True, 'show_dates': True, 'show_ages': True,
     'annotation': '', 'annotation_anchor_x': 1.5, 'annotation_anchor_y': 25.,
@@ -135,7 +140,8 @@ DEFAULT_OPTIONS = {
 
 OPTION_RANGES = {
     'font_factor': (.5, 2.0), 'title_font_factor': (.5, 2.0), 'name_length': (4, 30),
-    'arrow_return_clearance': (0., 2.5),
+    'long_arrow_offset_x': (-1., 1.), 'long_arrow_offset_y': (-1., 1.),
+    'arrow_return_clearance': (0., 2.5), 'arrow_return_vertical_clearance': (0., 2.5),
     'line_factor': (.5, 3.0), 'arrow_curvature': (0., 2.5), 'long_arrow_curvature': (0., 2.5), 'arrowhead_factor': (.3, 2.0),
     'ring_alpha': (0., 1.), 'missing_dot_factor': (.25, 2.), 'max_age': (65, 130),
     'couple_time_span': (100, 250), 'annotation_font_factor': (.5, 2.),
@@ -154,7 +160,7 @@ def visual_options(raw=None):
             n = float(raw.get(key, result[key]))
             if math.isfinite(n):
                 result[key] = int(max(lo, min(hi, n))) if key in ('name_length', 'max_age', 'couple_time_span', 'annotation_width') else max(lo, min(hi, n))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             pass
     # Existing preferences retain their previous curvature on both link classes.
     if 'long_arrow_curvature' not in raw:
@@ -175,7 +181,7 @@ def visual_options(raw=None):
 
 
 def gender_palette(use_gramps_colors=False):
-    """Resolve the three fills from the active Gramps scheme, or the paper.
+    """Resolve the four fills from the active Gramps scheme, or the paper.
 
     Use the alive fill colors for every lifespan state, since vital status is
     encoded separately in CFT. Never persist copies of the Gramps colors.
@@ -199,6 +205,13 @@ def gender_palette(use_gramps_colors=False):
         except (KeyError, IndexError, TypeError, ValueError):
             pass  # Keep the CFT color if the native setting is unavailable.
     return palette
+
+
+def person_color(options, sex):
+    """Use recorded gender consistently for spouses, rings and child glyphs."""
+    key = {'M': 'male_color', 'H': 'male_color', 'F': 'female_color',
+           'O': 'other_color'}.get(sex, 'unknown_color')
+    return options[key]
 
 
 @ dataclass(frozen=True)
@@ -370,7 +383,7 @@ def surname_words(parts):
     other connectors are not themselves surname words. Legacy compound
     surname fields still need word selection within their free text.
     """
-    if len(parts) < 3:
+    if len(parts) < 3 or parts[2] is None:
         return name_words(parts[1])
     result = []
     previous_connector = ''
@@ -389,10 +402,21 @@ def surname_words(parts):
     return result
 
 
+def call_name(parts):
+    """Optional fourth name component; accept older standalone payloads."""
+    return str(parts[3] or '').strip() if parts and len(parts) > 3 else ''
+
+
+def recorded_given_names(parts):
+    # Treat a compound Call Name as one unit, rather than dropping its second word.
+    preferred = call_name(parts)
+    return [preferred] if preferred else given_name_words(parts[0])
+
+
 def display_name(name, max_length=7, parts=None):
     """Extract the first given name and last surname for a narrow box."""
     if parts is not None:
-        given = given_name_words(parts[0])
+        given = recorded_given_names(parts)
         surname = surname_words(parts)
         # Do not infer a surname from the given-name field (or vice versa).
         words = [given[0] if given else '', surname[-1] if surname else '']
@@ -418,7 +442,7 @@ def extended_name(name, max_length=7, parts=None, fits=None):
     lines without implying that the second word is a recorded surname.
     """
     if parts is not None:
-        a, b = given_name_words(parts[0]), surname_words(parts)
+        a, b = recorded_given_names(parts), surname_words(parts)
     else:
         given, surname = '', ''
         if ',' in str(name or ''):
@@ -455,14 +479,8 @@ def extended_name(name, max_length=7, parts=None, fits=None):
     return line(a, True), line(b, False)
 
 
-def bezier_controls(points, curvature, arrival_side=None):
-    """Return cubic controls, preserving ordinary short connectors.
-
-    Long or shallow links need a visible bend at both ends. Give them
-    local vertical clearance and an angled arrival from the outside of
-    the target box. Blend the change continuously, using normalized
-    canvas coordinates; the curvature control scales the bend.
-    """
+def _scaled_controls(points, curvature):
+    """Scale a quadratic/cubic control polygon relative to its endpoint chord."""
     a, b = points[0], points[-1]
     controls = []
     for i, point in enumerate(points[1:-1], 1):
@@ -476,8 +494,21 @@ def bezier_controls(points, curvature, arrival_side=None):
         c2 = tuple(b[j] + 2 * (c[j] - b[j]) / 3 for j in (0, 1))
     else:
         c1, c2 = controls
+    return c1, c2
+
+
+def _long_base_controls(points, curvature, arrival_side, target_size):
+    """Retain the validated long-link cubic construction.
+
+    Long or shallow links need a visible bend at both ends. Give them
+    local vertical clearance and an angled arrival from the outside of
+    the target box. Blend the change continuously, using normalized
+    canvas coordinates; the curvature control scales the bend.
+    """
+    a, b = points[0], points[-1]
+    c1, c2 = _scaled_controls(points, curvature)
     span = abs(b[0] - a[0])
-    if arrival_side not in ('h', 'm') or span < .04 or curvature <= 0:
+    if arrival_side not in ('h', 'm') or curvature <= 0:
         return c1, c2
 
     def smooth(value):
@@ -485,8 +516,10 @@ def bezier_controls(points, curvature, arrival_side=None):
         return t * t * (3 - 2 * t)
 
     height = abs(b[1] - a[1])
-    long_weight = smooth((span - .18) / .12)
-    shallow_weight = smooth((span - .04) / .10) * smooth((.50 - height / span) / .35)
+    # Blend by the same destination-box scale used to classify the edge.
+    width = target_size[0]
+    long_weight = smooth((span / width - 2.) / (4. / 3.))
+    shallow_weight = smooth((.50 - height / span) / .35)
     blend = max(long_weight, shallow_weight)
     if blend == 0:
         return c1, c2
@@ -524,72 +557,148 @@ def bezier_controls(points, curvature, arrival_side=None):
                  for old, new in ((c1, local1), (c2, local2)))
 
 
-def connector_curvature(points, options):
-    """Select curvature by horizontal span in normalized tree coordinates.
 
-    Use the existing long-link threshold, independent of zoom and export size.
-    The same selection is used for horizontal fitting and drawing.
+# Classification is independent of the curvature settings and zoom.
+LONG = 'long'
+SAME_LEVEL = 'same_level'
+NORMAL_RETURN = 'normal_return'
+NORMAL_DIRECT = 'normal_direct'
+LEGEND = 'legend'
+
+
+def connector_class(start, end, side, target_size, source_slot, target_slot):
+    """Classify the edge using its actual displayed binary slots first.
+
+    Slots are zero-based: the two parent couples of slot k occupy 2*k+1
+    (left) and 2*k+2 (right). A connection in that template is always
+    normal, even if its horizontal span exceeds four individual widths.
+    Only displaced connections (e.g. collapsed repeated couples) use
+    the distance threshold and displayed-generation test.
     """
-    key = 'long_arrow_curvature' if abs(points[-1][0] - points[0][0]) >= .18 else 'arrow_curvature'
-    return 1.4 * options[key]
+    template_source = 2 * target_slot + (1 if side == 'h' else 2)
+    if source_slot != template_source:
+        # The target size is the full couple width (two individual boxes).
+        if abs(end[0] - start[0]) > 2. * target_size[0]:
+            return LONG
+        if (source_slot + 1).bit_length() == (target_slot + 1).bit_length():
+            return SAME_LEVEL
+    outward = -1 if side == 'h' else 1
+    return NORMAL_RETURN if outward * (start[0] - end[0]) < 0 else NORMAL_DIRECT
 
 
-def arrival_controls(points, curvature, arrival_side=None, target_size=None, return_clearance=1.0):
-    """Use symmetric, open bends for descending, nearly vertical connectors.
+def _normal_controls(a, b, outward, curvature):
+    """Place both handles on one side of the endpoint chord.
 
-    Blend continuously into the original geometry as the horizontal span
-    increases. The same rule serves fitting, preview and export.
+    At the reference curvature, the projections are at 1/3 and 2/3 of
+    the chord, with perpendicular offsets proportional to its length.
+    Give the arrival handle more weight. A reverse-side approach may
+    require extending the arrival handle outside the destination box;
+    correct only its horizontal component in that exceptional case.
     """
-    # With both controls disabled, bypass the automatic arrival correction.
-    if curvature == 0 and return_clearance == 0:
-        return bezier_controls(points, 0.)
-    if arrival_side in ('h', 'm') and target_size is not None and curvature > 0:
-        a, b = points[0], points[-1]
-        dy = a[1] - b[1]
-        span = abs(a[0] - b[0])
-        if dy > .001 and span < .12 and span < .75 * dy:
-            def smooth(t):
-                t = max(0., min(1., t))
-                return t * t * (3. - 2. * t)
-
-            weight = (1. - smooth((span / dy - .30) / .45))
-            weight *= 1. - smooth((span - .075) / .045)
-            outward = -1 if arrival_side == 'h' else 1
-            width, _height = target_size
-            factor = .70 + .35 * curvature
-            # Make the bend start higher, and place both handles outside
-            # the target edge. Mirror the construction for either spouse.
-            signed_span = outward * (a[0] - b[0])
-            offset = max(.36 * width, .24 * dy) * factor
-            first_offset = max(offset, signed_span + .09 * width * factor)
-            last_offset = max(.27 * width * factor, .78 * offset)
-            if signed_span < 0:
-                last_offset *= return_clearance
-            open1 = (b[0] + outward * first_offset, a[1] - .36 * dy)
-            # A slightly raised final handle gives an oblique rather than
-            # exactly horizontal arrival. Bound the rise by the vertical span.
-            arrival_rise = min(.14 * dy, .45 * last_offset)
-            open2 = (b[0] + outward * last_offset, b[1] + arrival_rise)
-            if weight >= 1.:
-                return open1, open2
-            old = _original_arrival_controls(points, curvature, arrival_side, target_size, return_clearance)
-            return tuple(tuple(p[j] + weight * (q[j] - p[j]) for j in (0, 1))
-                         for p, q in zip(old, (open1, open2)))
-    return _original_arrival_controls(points, curvature, arrival_side, target_size, return_clearance)
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy)
+    if length == 0:
+        return a, b
+    nx, ny = -dy / length, dx / length
+    reverse = outward * (a[0] - b[0]) < 0
+    # Direct links always open below the chord (bottom-up coordinates),
+    # even when the marriage level is higher than the child marker.
+    # Return links and exactly vertical links retain the outward bend.
+    if not reverse and dx != 0:
+        if ny > 0:
+            nx, ny = -nx, -ny
+        # On rising, nearly vertical direct links the downward normal
+        # points inward. Limit both offsets together to keep the final
+        # handle outside the target, without changing their relative shape.
+        inward = -outward * nx
+        if inward > 0 and curvature > 0:
+            curvature = min(curvature, .8 * abs(dx) / (3 * .26 * length * inward))
+    elif outward * nx < 0 or (nx == 0 and ny > 0):
+        nx, ny = -nx, -ny
+    def handle(t, offset):
+        return (a[0] + t * dx + nx * offset * length * curvature,
+                a[1] + t * dy + ny * offset * length * curvature)
+    c1 = handle(1. / 3., .12)
+    c2 = handle(2. / 3., .26)
+    # At zero the curve is straight. For reverse entries, gradually
+    # introduce the minimum outward arrival arm, reaching it at 1.0.
+    if curvature > 0 and reverse:
+        minimum = .08 * length * curvature
+        deficit = max(0., minimum - outward * (c2[0] - b[0]))
+        c2 = (c2[0] + outward * deficit * min(1., curvature), c2[1])
+    return c1, c2
 
 
-def _original_arrival_controls(points, curvature, arrival_side=None, target_size=None, return_clearance=1.0):
-    """Refine the cubic arrival without introducing detour segments.
+def _same_level_controls(points, curvature, outward, size):
+    """Keep the original route, with both handles below the endpoint chord.
 
-    Nearby reverse links with vertical separation approach the destination
-    from above or below rather than making a deep return past its endpoint.
-    Longer and shallow links retain the previous arrival geometry.
+    Preserve horizontal handle coordinates where possible, especially the
+    final outward arm. Reflect only a handle on the wrong side of the chord.
+    Near-vertical chords use the outward side instead of a vertical offset.
     """
-    c1, c2 = bezier_controls(points, curvature, arrival_side)
-    if arrival_side not in ('h', 'm') or target_size is None:
-        return c1, c2
     a, b = points[0], points[-1]
-    outward = -1 if arrival_side == 'h' else 1
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy)
+    if length == 0:
+        return a, b
+    c1, c2 = _scaled_controls(points, 1.4 * curvature)
+    if curvature <= 0:
+        return c1, c2
+    # Keep the original route's arrival side, even for a reverse entry.
+    if outward * (c2[0] - b[0]) <= 0:
+        c2 = (b[0] + outward * .34 * size[0] * curvature, c2[1])
+    # Unit normal pointing down in bottom-up coordinates. For a steep
+    # chord choose the outward normal if it is effectively vertical.
+    nx, ny = -dy / length, dx / length
+    if abs(dx) < .25 * length:
+        if outward * nx < 0:
+            nx, ny = -nx, -ny
+    elif ny > 0:
+        nx, ny = -nx, -ny
+
+    def same_side(p):
+        distance = (p[0] - a[0]) * nx + (p[1] - a[1]) * ny
+        if distance >= 0:
+            return p
+        # Normally reflect vertically so the departure/arrival x positions
+        # stay unchanged. For steep chords, use the outward normal.
+        if abs(ny) >= .25:
+            return (p[0], p[1] - 2 * distance / ny)
+        return (p[0] - 2 * distance * nx, p[1] - 2 * distance * ny)
+
+    def soften(p, fraction, arrival=False):
+        # Reduce the perpendicular distance without reversing the bend.
+        distance = max(0., (p[0] - a[0]) * nx + (p[1] - a[1]) * ny)
+        shift = fraction * distance
+        if abs(ny) >= .25:
+            # Keep the original horizontal departure/arrival handles.
+            return (p[0], p[1] - shift / ny)
+        # For steep chords move along the unit normal. Do not lose the
+        # existing outward arrival arm when moving towards the chord.
+        if arrival and outward * nx > 0:
+            arm = outward * (p[0] - b[0])
+            shift = min(shift, max(0., .5 * arm / (outward * nx)))
+        return (p[0] - shift * nx, p[1] - shift * ny)
+
+    return soften(same_side(c1), .10), soften(same_side(c2), .20, arrival=True)
+
+
+def _local_controls(points, curvature, side, target_size, kind):
+    """Use chord-based handles for normal links and original same-level routes."""
+    a, b = points[0], points[-1]
+    outward = -1 if side == 'h' else 1
+    if kind in (NORMAL_DIRECT, NORMAL_RETURN):
+        return _normal_controls(a, b, outward, curvature)
+    return _same_level_controls(points, curvature, outward, target_size)
+
+
+def _long_controls(points, curvature, side, target_size, horizontal, vertical):
+    """Build the long curve using clearance factors in geometric units."""
+    if curvature == 0 and horizontal == 0 and vertical == 0:
+        return _scaled_controls(points, 0.)
+    c1, c2 = _long_base_controls(points, curvature, side, target_size)
+    a, b = points[0], points[-1]
+    outward = -1 if side == 'h' else 1
     span = abs(a[0] - b[0])
     reverse = outward * (a[0] - b[0]) < 0
     outside = outward * (c2[0] - b[0])
@@ -598,47 +707,199 @@ def _original_arrival_controls(points, curvature, arrival_side=None, target_size
     width, height = target_size
     factor = .70 + .35 * curvature
     if reverse:
-        # The end of the curve must move outside the destination box, but
-        # only enough to create a visible, organic return. Scale mostly
-        # with the destination box and only mildly with the link span.
         offset = max(.018, outside, .34 * width * factor, .12 * span * factor)
         drop = max(.018, abs(c2[1] - b[1]), .22 * height * factor, .55 * offset)
-        c2 = (b[0] + outward * offset, b[1] - drop)
-        # Soften the overall turn by moving the first control point a
-        # little toward the destination, without changing its side.
+        turn_above = a[1] > b[1] and curvature > 0
+        c2 = (b[0] + outward * offset, b[1] + drop if turn_above else b[1] - drop)
+        if turn_above:
+            c1 = (c1[0], max(c1[1], b[1]))
         c1 = (c1[0] + (b[0] - c1[0]) * .10, c1[1] + (b[1] - c1[1]) * .06)
-
-        # A nearby source already has room to turn while descending (or
-        # ascending). Avoid forcing it below the endpoint before returning.
-        # Fade this local correction out with separation and keep the existing
-        # geometry for long and nearly horizontal reverse connections.
-        def smooth(value):
-            t = max(0., min(1., value))
-            return t * t * (3. - 2. * t)
-
-        dy = a[1] - b[1]
-        close = (1. - smooth((span / width - .25) / .40))
-        close *= 1. - smooth((span - .055) / .055)
-        close *= 1. - smooth((abs(dy) / height - .70) / .40)
-        steep = smooth((abs(dy) / max(span, .001) - .40) / .70)
-        weight = close * steep
-        if weight > 0.:
-            # Keep a small positive outward tangent, with both controls
-            # between the source and destination heights. This produces a
-            # continuous, compact turn rather than a pointed hook.
-            compact_offset = width * (.12 + .045 * curvature) + .15 * span
-            compact1 = (a[0] + .45 * (b[0] - a[0]), a[1] - .55 * dy)
-            compact2 = (b[0] + outward * compact_offset, b[1] + .24 * dy)
-            c1, c2 = tuple(tuple(p[j] + weight * (q[j] - p[j]) for j in (0, 1))
-                           for p, q in ((c1, compact1), (c2, compact2)))
-        # Scale only the final outward handle of reverse-side links.
-        # A factor of 1 preserves the previous geometry exactly.
-        c2 = (b[0] + (c2[0] - b[0]) * return_clearance, c2[1])
+        c2 = (b[0] + (c2[0] - b[0]) * horizontal,
+              b[1] + (c2[1] - b[1]) * vertical)
     else:
-        # The unmodified handle is on the wrong side or at the endpoint.
-        offset = max(.012, .22 * width * factor)
-        c2 = (b[0] + outward * offset, c2[1])
+        c2 = (b[0] + outward * max(.012, .22 * width * factor), c2[1])
     return c1, c2
+
+
+def connector_controls(points, options, arrival_side=None, target_size=None, kind=LEGEND):
+    """Dispatch the single edge classification for both fitting and painting."""
+    if kind == LONG:
+        return _long_controls(points, 1.4 * options['long_arrow_curvature'],
+                              arrival_side, target_size,
+                              1.5 * options['arrow_return_clearance'],
+                              1.5 * options['arrow_return_vertical_clearance'])
+    if kind == LEGEND:
+        return _scaled_controls(points, 1.4 * options['arrow_curvature'])
+    return _local_controls(points, options['arrow_curvature'], arrival_side, target_size, kind)
+
+
+def _cubic_label_hits(a, c1, c2, b, labels):
+    """Return label indices intersected by a cubic (adaptive subdivision).
+
+    Control-polygon bounds conservatively reject disjoint subcurves. Once
+    their bounding boxes are tiny, treat contact as a hit. No sampling gap
+    can hide a crossing. Coordinates and label bounds are normalized.
+    """
+    hits = set()
+    def visit(curve, candidates, depth):
+        xs, ys = zip(*curve)
+        left, right, low, high = min(xs), max(xs), min(ys), max(ys)
+        candidates = [i for i in candidates if i not in hits and
+                      labels[i][1] <= right and labels[i][2] >= left and
+                      labels[i][3] <= high and labels[i][4] >= low]
+        if not candidates:
+            return
+        if depth >= 13 or max(right-left, high-low) < .0002:
+            hits.update(candidates)
+            return
+        def midpoint(p, q):
+            return ((p[0]+q[0])*.5, (p[1]+q[1])*.5)
+        p0, p1, p2, p3 = curve
+        q0, q1, q2 = midpoint(p0,p1), midpoint(p1,p2), midpoint(p2,p3)
+        r0, r1 = midpoint(q0,q1), midpoint(q1,q2)
+        m = midpoint(r0,r1)
+        visit((p0,q0,r0,m), candidates, depth+1)
+        visit((m,r1,q2,p3), candidates, depth+1)
+    visit((a,c1,c2,b), range(len(labels)), 0)
+    return hits
+
+
+def _chord_offset(a, b, point):
+    """Signed vertical offset from a nonvertical endpoint chord."""
+    return point[1] - (a[1] + (b[1]-a[1]) * (point[0]-a[0]) / (b[0]-a[0]))
+
+
+def _root_arrival_controls(a, b, c1, c2):
+    """Remove an inverted bend on a descending direct root connector.
+
+    Keep the existing horizontal handles and a horizontal arrival. A
+    monotone descent with both handles below the chord avoids an S-shaped
+    approach or a dip below the marriage level. Leave good curves alone.
+    """
+    d1, d2 = _chord_offset(a, b, c1), _chord_offset(a, b, c2)
+    if d1*d2 >= -1e-12 and min(c1[1], c2[1]) >= b[1]:
+        return c1, c2
+    lo = min(a[0], b[0]); hi = max(a[0], b[0])
+    # Only use this construction for direct, horizontally monotone handles.
+    if not (lo <= c1[0] <= hi and lo <= c2[0] <= hi and
+            (c2[0]-c1[0])*(b[0]-a[0]) >= 0):
+        return c1, c2
+    y1 = max(b[1], min(c1[1], a[1] - (a[1]-b[1]) *
+                        (c1[0]-a[0])/(b[0]-a[0])))
+    return (c1[0], y1), (c2[0], b[1])
+
+
+def avoid_intermediate_labels(points, controls, side, kind, options, labels, source, target):
+    """Repair only descending direct long links; never change return links.
+
+    Preserve existing curves without text contacts, apart from an inverted
+    direct root bend. Prefer changing P1 alone. For a blocked route, also
+    try the R-inspired high corridor with a descending or horizontal arrival.
+    If a fully clear route is unavailable, accept a strict reduction in
+    existing intermediate contacts, never a new contact. All alternative
+    horizontal handles lie within the endpoint interval or are unchanged.
+    """
+    a, b = points[0], points[-1]
+    outward = -1 if side == 'h' else 1
+    if (kind != LONG or side not in ('h', 'm') or
+            options['long_arrow_curvature'] <= 0 or a[1] <= b[1] or
+            outward * (a[0]-b[0]) <= 0):
+        return controls
+    labels = labels or ()
+    c1, c2 = controls
+    old = _cubic_label_hits(a,c1,c2,b,labels)
+    if target == 0:
+        root_controls = _root_arrival_controls(a,b,c1,c2)
+        if root_controls != controls:
+            hits = _cubic_label_hits(a,*root_controls,b,labels)
+            if hits <= old:
+                c1,c2 = root_controls
+                old = hits
+    base = c1,c2
+    def intermediate(hits):
+        return sum(labels[i][0] not in (source,target) for i in hits)
+    best_count = intermediate(old)
+    if not best_count:
+        return base
+    best = base
+    def consider(p,q):
+        nonlocal best, best_count
+        if (p,q) == base:
+            return False
+        # Keep the correct side of arrival and a downward departure.
+        if outward*(q[0]-b[0]) <= 0 or p[1] > a[1]+1e-12:
+            return False
+        # Root connectors must not regain the reversed bend.
+        if target == 0 and (_chord_offset(a,b,p)*_chord_offset(a,b,q) < -1e-12
+                            or min(p[1],q[1]) < b[1]-1e-12):
+            return False
+        hits = _cubic_label_hits(a,p,q,b,labels)
+        count = intermediate(hits)
+        if hits <= old and count < best_count:
+            best, best_count = (p,q), count
+        return best_count == 0
+
+    # Candidate order affects the curve: accept the first clear route.
+    dy = a[1]-b[1]
+    level = a[1] - .25 * dy
+    for first_only in (True, False):
+        for f in (.25,.50,.75,1.):
+            p = (c1[0], c1[1]+f*max(0.,level-c1[1]))
+            q = c2 if first_only else (c2[0],c2[1]+f*max(0.,level-c2[1]))
+            if consider(p,q):
+                return best
+    # Expand the search while preserving the exact arrival tangent first.
+    for fraction in (.25,.50,.75,1.):
+        p = (c1[0], c1[1]+fraction*max(0.,a[1]-c1[1]))
+        if consider(p,c2):
+            return best
+    # Then try a horizontal or descending arrival, as in the original R
+    # direct long route. Never turn a descending arrival into an upward one.
+    # Keep horizontal controls fixed for the first group of candidates.
+    for fraction in (.25,.50,.75,1.):
+        level = b[1]+dy*fraction
+        for y1 in (max(c1[1],level), a[1]):
+            if consider((c1[0],y1),(c2[0],level)):
+                return best
+    # A longer high corridor can be obtained by moving the handles along
+    # the endpoint interval, without changing horizontal plot fitting.
+    dx = b[0]-a[0]
+    for fraction in (.50,.75,1.):
+        level = b[1]+dy*fraction
+        for t1,t2 in ((.15,.85),(.25,.85),(.25,.93),(.40,.93)):
+            if consider((a[0]+t1*dx,a[1]),(a[0]+t2*dx,level)):
+                return best
+    return best
+
+
+def apply_long_offsets(points, controls, side, kind, target_size, options):
+    """Move only P2 of direct long arrows after automatic routing.
+
+    Positive X extends the arrival handle towards the source (mirrored by
+    arrival side); positive Y raises it. Units are the destination couple
+    width and generation height respectively. Keep the handle on the
+    arrival side and do not extend it past the source, unless the original
+    handle already extends further. Zero offsets preserve the route.
+    """
+    ox, oy = options['long_arrow_offset_x'], options['long_arrow_offset_y']
+    if (not ox and not oy) or kind != LONG or side not in ('h', 'm'):
+        return controls
+    a, b = points[0], points[-1]
+    outward = -1 if side == 'h' else 1
+    span = outward * (a[0] - b[0])
+    if span <= 0:
+        return controls
+    c1, c2 = controls
+    x = c2[0]
+    if ox:
+        width = target_size[0]
+        arm = outward * (x - b[0])
+        # Never reverse the side of arrival or create a zero tangent.
+        minimum = min(.02 * width, arm) if arm > 0 else min(.02 * width, span)
+        maximum = max(span, arm)
+        arm = max(minimum, min(maximum, arm + ox * width))
+        x = b[0] + outward * arm
+    return c1, (x, c2[1] + oy * target_size[1])
 
 
 def rgb(hexstr):
@@ -700,6 +961,8 @@ class Painter:
         self.options.update(gender_palette(self.options['use_gramps_colors']))
         self.font_family = font_family or resolve_font_family(self.options['font_family'], pango)
         self.hit_regions = hit_regions
+        self.label_bounds = None
+        self.label_owner = None
         self.hit_offset = hit_offset
         self.hit_clip = hit_clip or (0, 0, width, height)
 
@@ -903,6 +1166,13 @@ class Painter:
         """Draw the very layout used for placement, without remeasurement."""
         cr = self.cr
         X, Y = self.xy(x, y)
+        if self.label_bounds is not None and label.right > label.left:
+            # Include half the arrow shaft and a small text clearance.
+            pad = self.stroke_width(.8) / 2 + self.scale
+            self.label_bounds.append((self.label_owner, x + label.left - pad/self.w,
+                                      x + label.right + pad/self.w,
+                                      y - label.below - pad/self.h,
+                                      y + label.above + pad/self.h))
         self.color(INK)
         cr.move_to(X + label.dx, Y + label.dy)
         if self.pango:
@@ -916,12 +1186,17 @@ class Painter:
         if s:
             self.draw_prepared(x, y, self.prepare_text(s, size, align, max_width))
 
-    def arrow(self, points, arrival_side=None, target_size=None):
+    def arrow(self, points, arrival_side=None, target_size=None, kind=LEGEND, owners=None, controls=None):
         """Draw a Bézier connector and an independently scaled arrowhead."""
         cr = self.cr
         a, b = self.xy(*points[0]), self.xy(*points[-1])
-        controls = arrival_controls(points, connector_curvature(points, self.options), arrival_side, target_size,
-                                    self.options['arrow_return_clearance'])
+        if controls is None:
+            controls = connector_controls(points, self.options, arrival_side, target_size, kind)
+        if owners is not None and self.label_bounds is not None:
+            controls = avoid_intermediate_labels(points, controls, arrival_side, kind,
+                                                  self.options, self.label_bounds, *owners)
+        controls = apply_long_offsets(points, controls, arrival_side, kind,
+                                              target_size, self.options)
         c1, c2 = (self.xy(*point) for point in controls)
         cr.save()
         cr.new_path()
@@ -932,6 +1207,9 @@ class Painter:
         self.stroke(lw=.8)
         cr.restore()
         dx, dy = b[0] - c2[0], b[1] - c2[1]
+        if kind == LONG and c2 == b:
+            # When the arrival handle collapses, P1 gives the limiting tangent.
+            dx, dy = b[0] - c1[0], b[1] - c1[1]
         norm = math.hypot(dx, dy)
         if norm < 1e-8:
             return
@@ -1280,7 +1558,7 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
                 p.target(ids[j], cx - width / 2, bottom, width, height + triangle, 'child')
             st = statuses[j].lower() if j < len(statuses) else 'n'
             sex = genders[j].upper() if j < len(genders) else 'U'
-            color = p.options['male_color'] if sex in ('M', 'H') else p.options['female_color'] if sex == 'F' else p.options['unknown_color']
+            color = person_color(p.options, sex)
             if st in CHILD_BAR_FRACTIONS:
                 bh = height * CHILD_BAR_FRACTIONS[st]
                 p.rect(cx - width / 2, base - bh, width, bh, color, rounded=True, lw=.85 * scale)
@@ -1299,6 +1577,9 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
             child_bands.append((cx - width / 2 - pad, cx + width / 2 + pad, glyph_low, base))
             if focused:
                 name = str(row.get('focus_child_name') or '')
+                parts = row.get('focus_child_name_parts')
+                if call_name(parts):
+                    name = ' '.join(t for t in (call_name(parts), parts[1]) if t)
                 if name:
                     size = min(14., max(2.6, layout.box_width * 1600 * .092)) * p.options['font_factor']
                     # Reserve the full enlarged symbol height, regardless of
@@ -1335,7 +1616,7 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
         sex = row.get('sex_' + side)
         if sex is None:
             sex = 'M' if side == 'h' else 'F'
-        return p.options['male_color'] if sex in ('M', 'H') else p.options['female_color'] if sex == 'F' else p.options['unknown_color']
+        return person_color(p.options, sex)
     box_bounds = {}
     for i, side in enumerate(('h', 'm')):
         color = sex_color(side)
@@ -1531,12 +1812,12 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
     return Geometry(my, anchors, child_bottom)
 
 
-def route(source, dest, side, index):
+def long_route(source, dest, side, index):
     """Choose control points for the original side-dependent connector geometry."""
     x1, y1 = source
     x2, y2 = dest
     arc = .025
-    sx = abs(x1 - x2) < .02
+    sx = abs(x1 - x2) < .8 * arc
     sy = abs(y1 - y2) < .02
     if side == 'h':
         if (x1 <= x2 or sx) and (y1 >= y2 or sy):
@@ -1570,10 +1851,10 @@ def route(source, dest, side, index):
 
 
 def root_title(row):
-    """Full given names followed by surnames, regardless of display format."""
+    """Call Name if defined, otherwise full given names, followed by surnames."""
     def name(display, parts):
         if parts:
-            full = ' '.join(str(part or '').strip() for part in parts[:2]).strip()
+            full = ' '.join(str(part or '').strip() for part in (call_name(parts) or parts[0], parts[1])).strip()
             if full:
                 return full
         full = str(display or '?').strip()
@@ -1645,7 +1926,17 @@ def tree_top(rows, lay, visible, year):
     return top
 
 
-def tree_geometry(rows, lay, visible, year):
+@dataclass(frozen=True)
+class Connector:
+    points: tuple
+    side: str
+    size: tuple
+    kind: str
+    owners: tuple
+    controls: tuple
+
+
+def tree_geometry(rows, lay, visible, year, options):
     """Prepare canonical slots and connector paths once for fitting and drawing."""
     canonical = {}
     geo = []
@@ -1689,8 +1980,12 @@ def tree_geometry(rows, lay, visible, year):
         cx = geo[i].anchors[matches[0]] + lay.positions[source].x - pos.x
         destpos = lay.positions[target_display]
         dx = destpos.x + (-1 if side == 'h' else 1) * lay.width_at(destpos.generation) / 2
-        edges.append((route((cx, geo[source].base), (dx, geo[target_display].marriage_y), side, i + 1),
-                      side, (lay.width_at(destpos.generation), lay.box_height)))
+        start, end = (cx, geo[source].base), (dx, geo[target_display].marriage_y)
+        size = (lay.width_at(destpos.generation), lay.box_height)
+        kind = connector_class(start, end, side, size, source, target_display)
+        points = long_route(start, end, side, i + 1) if kind in (LONG, SAME_LEVEL) else (start, end)
+        controls = connector_controls(points, options, side, size, kind)
+        edges.append(Connector(tuple(points), side, size, kind, (source, target_display), controls))
     return drawn, edges
 
 
@@ -1717,7 +2012,7 @@ def cubic_x_bounds(a, c1, c2, b):
     return min(values), max(values)
 
 
-def tree_horizontal_factor(rows, lay, drawn, edges, opts):
+def tree_horizontal_factor(rows, lay, drawn, edges):
     """Fit visible boxes and actual connector curves inside symmetric margins.
 
     Keep the root centered. The 2% safety inset also covers strokes and
@@ -1729,10 +2024,8 @@ def tree_horizontal_factor(rows, lay, drawn, edges, opts):
         if row.get('id_h') or row.get('id_m'):
             half = lay.width_at(pos.generation) / 2
             left, right = min(left, pos.x - half), max(right, pos.x + half)
-    for points, side, size in edges:
-        c1, c2 = arrival_controls(points, connector_curvature(points, opts), side, size,
-                                  opts['arrow_return_clearance'])
-        lo, hi = cubic_x_bounds(points[0], c1, c2, points[-1])
+    for edge in edges:
+        lo, hi = cubic_x_bounds(edge.points[0], *edge.controls, edge.points[-1])
         left, right = min(left, lo), max(right, hi)
     radius = max(.5 - left, right - .5, .001)
     return min(1., .48 / radius)
@@ -1884,9 +2177,9 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
             band = 0.
         available_top = max(.01, 1 - band / h)
         extent = tree_top(rows, lay, visible, year) + .012
-        drawn, edges = tree_geometry(rows, lay, visible, year)
+        drawn, edges = tree_geometry(rows, lay, visible, year, opts)
         factor = min(1., available_top / max(extent, .001),
-                     tree_horizontal_factor(rows, lay, drawn, edges, opts))
+                     tree_horizontal_factor(rows, lay, drawn, edges))
         # With no title, reclaim the upper margin by modestly enlarging
         # the vertical scale. Keep the horizontal fit and the bottom anchor,
         # so names, rings and line weights retain their reference sizes.
@@ -1908,13 +2201,21 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
                     line_scale=generation_line_scale(n - 1),
                     hit_clip=(-tx, band - ty, w - tx, h - ty), font_family=family)
         try:
+            # Collect actual text bounds during the existing drawing pass;
+            # do not remeasure text or run a second layout pass.
+            if any(edge.kind == LONG and edge.points[0][1] > edge.points[-1][1] and
+                   (-1 if edge.side == 'h' else 1) * (edge.points[0][0] - edge.points[-1][0]) > 0
+                   for edge in edges):
+                p.label_bounds = []
             for i in drawn:
                 pos = lay.positions[i]
+                p.label_owner = i
                 couple(p, rows[i], pos.x, pos.y, lay.width_at(pos.generation),
                        lay.box_height, lay, year, True, generation=pos.generation,
                        top_generation=pos.generation == n - 1)
-            for points, side, size in edges:
-                p.arrow(points, arrival_side=side, target_size=size)
+            for edge in edges:
+                p.arrow(edge.points, arrival_side=edge.side, target_size=edge.size,
+                        kind=edge.kind, owners=edge.owners, controls=edge.controls)
         finally:
             cr.restore()
         if opts['show_title']:
@@ -2071,7 +2372,7 @@ def export_options(raw=None):
         return result
     # Migrate previous saved preferences; retired GR becomes custom mm.
     old = raw.get('format')
-    if 'mode' not in raw and old:
+    if 'mode' not in raw and isinstance(old, str) and old:
         raw = dict(raw)
         if old in PAPER_PRESETS or old in _RETIRED_PAPER_SIZES:
             raw.update(mode='paper', paper=old)
@@ -2106,6 +2407,17 @@ def export_options(raw=None):
             if limit >= MIN_DPI:
                 result['dpi'] = min(result['dpi'], limit)
         validate_export(result)
+        # GTK loads every numeric control, including those hidden in this mode.
+        for key in ('width', 'height', 'font_factor', 'jpeg_quality'):
+            try:
+                value = float(result[key])
+                if not math.isfinite(value) or value <= 0:
+                    raise ValueError
+                result[key] = int(value) if key == 'jpeg_quality' else value
+                if key == 'jpeg_quality' and not 1 <= result[key] <= 100:
+                    raise ValueError
+            except (TypeError, ValueError, OverflowError):
+                result[key] = DEFAULT_EXPORT[key]
         return result
     except (ValueError, TypeError, KeyError, OverflowError):
         return DEFAULT_EXPORT.copy()
@@ -2248,8 +2560,8 @@ def paint_legend(cr, width, height, pango=None, options=None):
     """Fixed full-couple legend, independently scaled from the main CFT."""
     if width <= 0 or height <= 0:
         return
-    w = min(width, height * 660 / 760)
-    h = w * 760 / 660
+    w = min(width, height * LEGEND_ASPECT)
+    h = w / LEGEND_ASPECT
     cr.save()
     try:
         opts = visual_options(options)
@@ -2317,10 +2629,12 @@ def paint_legend(cr, width, height, pango=None, options=None):
         # The original example shows the whole couple first and the individual
         # child statuses below it, in the same order as the child strip.
         # The color key applies to both spouses and children. Equal squares.
-        for xx, color, label in ((.12, male, _('Male')), (.38, female, _('Female')),
-                                 (.64, p.options['unknown_color'], _('Unknown sex'))):
+        for xx, color, label, width in ((.08, male, _('Male'), .15),
+                                         (.28, female, _('Female'), .15),
+                                         (.48, p.options['other_color'], _('Other'), .15),
+                                         (.68, p.options['unknown_color'], _('Unknown'), .27)):
             p.rect(xx, .485 - 9 / 760, 18 / 660, 18 / 760, color)
-            p.text(xx + .045, .485, label, 14, 'left')
+            p.text(xx + .038, .485, label, 14, 'left', max_width=width)
         p.text(.12, .442, _('Children'), 15, 'left')
         for j, (state, color, label) in enumerate(states):
             y = .399 - j * .047

@@ -47,29 +47,32 @@ A janela de **Definições** permite personalizar o aspeto da CFT, incluindo nom
 
 Passe o ponteiro do rato sobre cada opção para consultar uma breve explicação.
 
-![Definições: separador de visualização](media/SettingsDisplay.png)
+![Definições: separador Apresentação](media/SettingsDisplay-pt_PT.png)
 
-![Definições: separador de geometria e datas](media/SettingsGeometry.png)
+![Definições: separador Geometria e datas](media/SettingsGeometry-pt_PT.png)
 
 Algumas opções são particularmente úteis:
 
 - **Tipo de letra:** utiliza, por defeito, o tipo de letra da interface do Gramps. Desmarque a opção predefinida do Gramps e clique no nome do tipo de letra para pesquisar e selecionar outro tipo de letra instalado. O tipo de letra selecionado é utilizado na CFT, na legenda e nas exportações.
-- **Usar as cores de sexo do Gramps:** substitui as cores originais da CFT pelas cores configuradas no Gramps.
+- **Usar as cores de sexo do Gramps** aplica a paleta ativa do Gramps às caixas dos indivíduos, aos símbolos dos filhos e às alianças. Na paleta CFT, **Outro** aparece a amarelo-claro e **Desconhecido** a branco. Ambos têm uma entrada própria na legenda. Uma caixa branca com contorno tracejado indica que as datas são insuficientes para representar a duração de vida.
+- **Repor valores predefinidos** repõe as definições visuais, incluindo o texto da anotação. A caixa **Mostrar dicas de interação** conserva o estado que tem nesse momento. Selecione **Aceitar** para guardar as definições em todas as vistas ou **Cancelar** para descartar as alterações.
+- **Call Name:** quando este campo do nome principal está preenchido no Gramps, é usado em lugar dos nomes próprios nos rótulos e no título da CFT. Um *Call Name* composto é tratado como uma unidade e pode ser abreviado para caber na caixa. Se o campo estiver vazio, são usados os nomes próprios registados. A mesma regra aplica-se ao filho destacado quando o casal de raiz é o dos seus pais.
+- **Curvatura das setas curtas / Curvatura das setas longas** (0–2,5, valor predefinido 1,0). Uma ligação de um casal parental na sua posição habitual, à esquerda ou à direita, utiliza sempre a curvatura das setas curtas. Uma ligação deslocada utiliza a curvatura das setas longas apenas quando a sua extensão horizontal excede quatro larguras da caixa individual de destino. As restantes ligações, incluindo as mais curtas dentro da mesma geração representada, utilizam a curvatura das setas curtas.
+- **Deslocamento X / Y das setas longas** (−1 a +1, valor predefinido 0). Estes controlos deslocam o segundo ponto de controlo de uma **seta longa direta**, depois de calculada a trajetória automática. Um X positivo afasta o ponto da caixa de destino pelo lado de chegada. Uma unidade em X corresponde à largura do casal de destino. Um Y positivo sobe o ponto e uma unidade em Y corresponde à altura da caixa de geração. Valores negativos deslocam o ponto no sentido oposto. O ajuste modifica a curva junto à chegada e pode fazê-la passar sobre um rótulo. Reponha os dois deslocamentos a zero para recuperar a trajetória automática.
+- **Afastamento horizontal / vertical das setas de retorno** (0–2,5, valor predefinido 1,0). Numa **seta longa que faz uma curva de retorno** para entrar na caixa de destino, estes fatores ajustam separadamente a amplitude horizontal e vertical da curva junto à chegada. O valor 1 mantém a amplitude de referência. Quando ambos estão a zero, a ponta acompanha a direção da curva à chegada à caixa.
 - **Anos por caixa de geração:** controla a escala temporal da visualização. Aumentar este valor reduz a altura das caixas que representam a duração de vida.
 - **Longevidade máxima presumida (anos):** define a idade acima da qual se presume que um indivíduo sem óbito registado já faleceu. O valor predefinido é de 95 anos.
 - **Anotação:** permite acrescentar texto à visualização e definir a sua posição, largura e tamanho de letra. A coordenada Y aumenta de baixo para cima. A anotação é uma definição global e não está associada a uma árvore genealógica ou a um indivíduo específico.
 
-![Definições: separador de anotação](media/SettingsAnnotation.png)
+![Definições: separador de anotação](media/SettingsAnnotation-pt_PT.png)
 
 As definições são partilhadas entre as vistas de Indivíduos, Relações e Gráficos e guardadas entre sessões.
 
-Utilize **Repor valores predefinidos** para restaurar as definições originais da visualização.
-
 ## Compreender a visualização
 
-Utilize a **Legenda** para interpretar os elementos gráficos da CFT.
+Abra a **Legenda** para interpretar os símbolos. Utilize a roda do rato ou os botões +/− para ampliar ou reduzir. Depois de ampliar, arraste para percorrer a legenda. **Ajustar à janela** volta a mostrar a legenda completa a 100%. A árvore conserva a sua ampliação e posição.
 
-![Legenda da CFT](media/Legend.png)
+![Legenda da CFT](media/Legend-pt_PT.png)
 
 - A altura das caixas representa a duração de vida dos indivíduos.
 - As caixas tracejadas indicam a falta de informação sobre a duração de vida.
@@ -79,7 +82,7 @@ Utilize a **Legenda** para interpretar os elementos gráficos da CFT.
 - Os símbolos dos filhos fornecem informação sobre filhos, parceiros e descendentes, bem como sobre a mortalidade infantil e durante a infância.
 - As barras de altura reduzida indicam óbitos registados antes dos 5 anos ou entre os 5 e os 17 anos.
 - Um pequeno triângulo cinzento a apontar para cima, sobre um indivíduo da última geração, indica que existe pelo menos um progenitor biológico registado na base de dados, para além das gerações apresentadas.
-- As setas ligam indivíduos de diferentes gerações.
+- A seta parte do símbolo de um filho e aponta para a mesma pessoa enquanto membro de um casal. Quando um casal surge em vários ramos, é desenhado uma só vez e as ligações usam essa posição.
 
 As datas estimadas e os pressupostos sobre a duração de vida são utilizados apenas para efeitos de visualização e não alteram os registos do Gramps.
 
@@ -99,7 +102,7 @@ As exportações em PDF vetorial são independentes da resolução.
 
 O nome de ficheiro sugerido inclui o nome da árvore genealógica, os nomes abreviados dos indivíduos selecionados, o número de gerações e o formato de exportação.
 
-O título, a legenda, a anotação e a informação sobre a origem dos dados podem ser personalizados.
+A exportação inclui a árvore e, quando visíveis, o título, o rodapé e a anotação. A legenda abre numa janela própria.
 
 ## Leituras complementares e exemplos
 

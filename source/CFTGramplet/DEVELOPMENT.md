@@ -2,7 +2,7 @@
 
 [README.md](README.md) ● [Help.md](Help.md) ● [DEVELOPMENT.md](DEVELOPMENT.md)
 
-Development notes for beta 0.9.2 — Gramps 6.0. Registration is set to 0.9.2.
+Development notes for beta 0.9.3 — tested with Gramps 6.0.8. Registration is set to 0.9.3 (BETA).
 
 Beta 0.9.0 was based on internal development build 1.0.59. The 1.0.x version numbers in the historical notes below refer to internal builds, not to previous distributed releases. The current behavior is summarized in the data flow and post-0.9.0 development sections; historical descriptions may no longer apply.
 
@@ -542,3 +542,94 @@ Before publishing, manually test GTK/Gramps: switch databases, select a complete
 ### Beta 0.9.2 release preparation (2026-12-07)
 
 - Release based on V060. Update the registration, README, release notes and translation version metadata. Replace the annotation settings and main CFT screenshots with current Gramps captures. No functional code or translated interface text changes. Retain the historical build notes above.
+
+
+### V061 — Experimental upper return for descending long arrows
+
+- Based on the supplied 0.9.2 beta archive. For reverse-side connectors with horizontal span at least 0.18, positive curvature and source above the destination, place the final vertical handle above rather than below the marriage level. Keep the first handle at or above that level, ensuring the curve does not enter the region below the destination marriage line. Preserve endpoints, horizontal handles, clearance scaling, the single cubic, all other connector classes and the straight-line case with both controls zero.
+- This is a geometric heuristic, not label collision detection. Name and unrelated-box overlaps remain possible. No public version, preferences or translation changes.
+- Headless regression: 6,048 synthetic route/curvature/clearance combinations, with 800 affected routes staying at or above the destination marriage line and 5,248 other routes matching the original controls exactly. Cairo arrow rendering smoke test and Python compilation passed. Actual Gramps data and interactive settings were not tested. Missing arrowheads and the reported settings update inconsistency are separate pending issues.
+
+
+### 0.9.2_dev02 (experimental)
+
+- Based on dev01; preserve arrow geometry. Restore defaults leaves the interaction hints checkbox unchanged, including edits made before pressing Restore defaults.
+- Map Gramps OTHER independently of UNKNOWN; use sea green (#9fdac8) in the CFT palette and colors.other-alive in the Gramps palette, including child glyphs, spouse boxes, rings and the legend. Fallback to the CFT color when the native setting is unavailable.
+- Prefer the primary Call Name (including compound names) in chart names, root title and suggested export filename; keep full Gramps display names in the underlying records and person details. Preserve existing behavior without Call Name. Update seven translations and help text; static help screenshots are unchanged.
+
+
+### 0.9.2_dev03 (experimental)
+
+- Lighten the default CFT Other fill to #c5e9de (opaque, preserving the existing compositing). Rename the legend label Unknown sex to Unknown, including all seven translations. Preserve the Gramps palette and arrow geometry.
+
+
+### 0.9.2_dev05 (experimental)
+
+- Based on dev03, discarding dev04. Classify long links by horizontal span strictly greater than four individual destination box widths (two full couple widths). Use the same class in fitting, drawing and upper-return selection. Keep the existing internal Bézier blending heuristics.
+- Split the return-handle clearance into independent horizontal and vertical factors, both 0–2.5, default 1.0. Preserve the existing horizontal preference key and default new vertical preference to 1.0. Apply scaling after local blending so each component responds independently. A straight link is obtained when curvature and both clearances are zero.
+- Update the settings UI, seven catalogs, and help text. Static screenshots remain unchanged.
+- This is not a label collision avoidance algorithm. The reported missing arrowheads and inconsistent update behavior remain separate issues.
+
+### 0.9.2_dev06 (experimental)
+
+- Use soft yellow (#f8edc2) for Other and restore white (#ffffff) for Unknown in the CFT palette. Preserve native Gramps color mappings, arrow geometry and settings. Update help text; static screenshots remain unchanged.
+
+
+### 0.9.2_dev07 (experimental)
+
+- Classify each tree edge once using the existing four individual destination box widths threshold; pass the class through routing, curvature, return geometry, fitting and drawing. The long curvature blend now uses destination box widths and applies only to long edges.
+- Scale local offsets for short links by destination size rather than a fixed canvas distance; short curvature zero gives a straight link. Both return clearance controls now affect only long reverse-side links. Preserve the upper-return rule for descending long reverse-side links and the existing preference keys and defaults.
+- Update help and tooltips in seven catalogs. No changes to genealogical data, color palette or arrowhead rendering. Visual validation in Gramps remains pending.
+
+
+### 0.9.2_dev08 (experimental)
+
+- Set both long return clearance defaults to 1.5; retain explicitly saved settings. Lighten Other to #fcf3d6 in the CFT palette only.
+- Blend a more compact cubic into short reverse-side links with significant lateral travel, using destination-scaled handles and a smooth transition from the existing near-vertical shape. Keep ordinary short links, classification and long-link geometry unchanged at equal settings.
+- Update help default values; static screenshots are unchanged. Visual validation in Gramps remains pending.
+
+
+### 0.9.2_dev09 (experimental)
+
+- Refactor connector geometry into four explicit classes: long, same displayed generation, normal direct arrival and normal reverse-side arrival. Long retains precedence at the existing threshold of four individual destination box widths. Classify using canonical visible generation slots, not the original duplicated slots. Use the same class in fitting, preview and export.
+- Preserve the dev08 long route and cubic geometry. Replace the former layered short-link heuristics with three local cubic constructions, scaled by the destination couple width and endpoint separation. All share the short curvature setting; zero produces a straight line. No new UI controls or changes to genealogical data, colors or arrowhead rendering.
+- Rebase both long return clearance factors: 1.0 now means the former 1.5. Defaults are 1.0; stored factors migrate once through visual schema 5 by division by 1.5 to preserve prior geometry. The upper limit remains 2.5 in the new scale. Update both help files; translated UI strings and static screenshots remain unchanged.
+- Headless validation: 9,216 long-link regression comparisons against dev08 with equivalent factors, 1,856 local geometry and parameter-isolation cases, Cairo drawing smoke test and Python compilation. These are synthetic cases, not visual validation on the reported Gramps dataset. The missing arrowheads and settings-update issue remain separate pending tasks.
+
+
+### 0.9.2_dev11 (experimental)
+
+- Normal connectors: replace local box-based handle heuristics with a shared chord-relative cubic. Nominal handle projections at 1/2 and 2/3 of the chord; perpendicular offsets 12% and 26% of chord length, respectively, scaled by short curvature. Select the same side of the chord, and prioritize the correct arrival side for reverse entries at reference curvature and above.
+- Preserve same-level and long-link constructions, classification, colors, settings and exports. Headless checks do not establish visual quality in Gramps.
+
+
+### 0.9.2_dev13 (experimental)
+
+- Based on dev12. Soften only short same-level routes after the existing same-side correction: reduce the perpendicular distance to the endpoint chord by 10% for the departure handle and 20% for the arrival handle. Preserve horizontal handles except for steep chords, where the normal displacement is limited to preserve an existing outward arrival arm. Preserve zero curvature, normal and long routes, classification, settings, and palette.
+- Synthetic regression: 6,000 route cases; unchanged controls for all other classes, preserved same-side geometry and existing outward arrival arms for adjusted links. Visual validation in Gramps remains pending.
+
+
+### 0.9.2_dev16 (experimental)
+
+- Classify displayed binary-template edges as normal regardless of horizontal span. For zero-based displayed slots, the left and right parental sources of target k are 2*k+1 and 2*k+2. Only displaced edges use the four individual box widths threshold and same-generation test. No changes to the Bézier constructions, settings, or arrowheads. Update both help files and seven translated long-curvature tooltips.
+
+### 0.9.2_dev17 (experimental)
+
+- Direct normal connectors bend below their endpoint chord even when the target is above the source. Keep both handles on the same side, with the established 1/3 and 2/3 projections and 12%/26% offsets. For steep rising direct connectors, cap both offsets together when necessary to preserve the outward arrival handle. Exactly vertical and return connectors retain the existing outward bend. No root-specific exception.
+- Headless validation: 924 normal connector cases, including zero curvature and mirrored geometries; 150 cases changed, all other top-level functions unchanged. Visual validation in Gramps remains pending.
+
+
+### 0.9.2_dev19 (experimental)
+
+- Add a signed manual vertical offset for direct long connectors only. Move P1 vertically by the offset times the destination generation box height, after automatic label routing. Keep P2 and endpoints unchanged. Default 0.0, range -1.0 to 1.0. Manual adjustments can introduce text overlaps. Preserve legend zoom and all other geometry.
+
+
+### 0.9.2_dev20 (experimental)
+
+- Replace dev19 P1 offset with independent X and Y offsets of P2 for direct long connectors. X is mirrored and measured in destination couple widths, Y in generation box heights. Both default to zero; discard the experimental dev19 preference rather than reinterpret it. Apply after label routing. Limit the X handle to the correct arrival side and avoid extending beyond the source unless the original handle did so. The manual offsets may change the arrival angle and introduce text overlaps. Preserve all other geometry and legend zoom.
+
+### 0.9.3 beta release preparation
+
+- Complete the code and comment review, including preference validation, the degenerate arrowhead case and reuse of base connector control points. Preserve the established connector classification and geometry.
+- Finalize both illustrated Help guides, all seven interface translations, both READMEs and the release history.
+- Set registration to 0.9.3 (BETA). Preserve the existing MANIFEST.beta and packaging configuration. Final Gramps integration and Addon Manager installation checks remain part of the deployment process.

@@ -1,3 +1,32 @@
+# What's new in 0.9.3 beta
+
+Changes since 0.9.2 beta.
+
+## Visualization
+
+- Refined arrow classification and curvature. Connections that follow the normal binary tree template remain normal regardless of the number of displayed generations or their horizontal span.
+- Improved geometry for normal arrows, same-generation connections and long arrows, including more natural return curves and reduced overlap with text where possible.
+- Independent horizontal and vertical return clearance controls for long arrows with a return.
+- New X and Y offset controls for direct long arrows, allowing users to adjust their arrival curves after automatic label avoidance. Both offsets default to zero.
+- Dedicated color for Other sex (soft yellow in the CFT palette), distinct from Unknown (white). The corresponding native Gramps colors are used when the Gramps palette is selected. The legend distinguishes all four categories.
+- The primary name's Call Name is used in person labels when defined; otherwise the existing name-selection logic is retained.
+
+## Interface and customization
+
+- The legend supports independent zoom, pan and Fit to window, without affecting the tree or exported figures.
+- Restore defaults preserves the Show interaction hints setting.
+
+## Maintenance and documentation
+
+- Fixed missing arrowheads in a degenerate case involving long return arrows with both clearance factors set to zero.
+- Improved validation of stored visual and export preferences.
+- Reuse the base arrow control points for horizontal fitting and drawing, avoiding redundant calculations.
+- Reviewed the implementation and code comments, removing unused code while preserving the validated visualization and existing functionality.
+- Revised the illustrated Help and interface translations in Danish, German, Spanish, Finnish, French, Brazilian Portuguese and European Portuguese.
+- Updated the repository and Gramplet READMEs for version 0.9.3 beta and Addon Manager installation.
+
+---
+
 # What's new in 0.9.2 beta
 
 Changes since 0.9.1 beta.

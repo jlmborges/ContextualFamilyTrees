@@ -512,7 +512,7 @@ class ScopedReader:
         parents = tuple(self.person_id(h) for h in parents)
         biological_pairs = tuple((self.person_id(f), self.person_id(m))
                                  for f, m in biological)
-        p = {'id': pid, 'handle': person.handle, 'name': displayer.display(person), 'sex': {Person.MALE: 'M', Person.FEMALE: 'F'}.get(person.get_gender(), 'U'),
+        p = {'id': pid, 'handle': person.handle, 'name': displayer.display(person), 'sex': {Person.MALE: 'M', Person.FEMALE: 'F', Person.OTHER: 'O'}.get(person.get_gender(), 'U'),
            'birth': birth_date, 'death': death_date, 'life_events': life_event_dates(db, person), 'alive': 'N' if death is not None else 'Y',
            'birth_fallback': birth.handle if birth_fallback else None, 'death_fallback': death.handle if death_fallback else None,
            'father': parents[0], 'mother': parents[1],
@@ -523,7 +523,8 @@ class ScopedReader:
         p['name_parts'] = (primary.get_first_name(), primary.get_surname(),
                            tuple((surname.get_prefix(), surname.get_surname(),
                                   surname.get_connector())
-                                 for surname in primary.get_surname_list()))
+                                 for surname in primary.get_surname_list()),
+                           ' '.join((primary.get_call_name() or '').split()))
         for fh in person.get_family_handle_list():
             f = self.family_record(fh)
             if not f:
