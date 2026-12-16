@@ -14,9 +14,9 @@ A Contextual Family Tree (CFT) é uma representação visual de árvores geneal�
 Ao contrário das representações convencionais de ascendência, a CFT permite analisar visualmente:
 
 - Longevidade individual e comparação da duração de vida entre parceiros
-- Dimensão da família e ordem de nascimento dos filhos
+- Dimensão da família e ordem registada dos filhos
 - Mortalidade infantil e durante a infância
-- Casamento, divórcio e múltiplos casamentos
+- Casamento, divórcio e múltiplas famílias
 - Repetição de antepassados na árvore genealógica (colapso genealógico)
 - Informação genealógica em falta
 
@@ -34,11 +34,11 @@ A visualização pode também ajudar a identificar inconsistências nos dados ge
 
 ## Explorar a árvore
 
-- Utilize a roda do rato ou os botões +/− para ampliar ou reduzir a visualização. Arraste a árvore para a deslocar e utilize **Ajustar à janela** para voltar à vista completa.
+- Utilize a roda do rato para ampliar ou reduzir a visualização. Arraste a árvore para a deslocar e utilize **Ajustar à janela** para voltar à vista completa. Na janela independente, o ícone Ajustar à janela encontra-se junto à referência bibliográfica no rodapé.
 - Clique num indivíduo ou no símbolo de um filho para consultar os seus dados. O painel de informação disponibiliza as seguintes opções:
   - **Editar indivíduo:** abre o editor de indivíduos do Gramps numa janela separada. A CFT é atualizada automaticamente após gravar as alterações no editor.
   - **Definir como raiz da CFT:** apresenta a CFT do indivíduo selecionado.
-- Faça duplo clique num indivíduo para apresentar a sua CFT. Se não for possível, é apresentado um aviso sem alterar a CFT atual.
+- Faça duplo clique num indivíduo para apresentar a sua CFT, mantendo a família representada quando o indivíduo faz parte de um casal completo. Se não for possível, é apresentado um aviso sem alterar a CFT atual.
 - Utilize o histórico de navegação do Gramps para voltar a um indivíduo anteriormente selecionado.
 
 ## Definições
@@ -49,17 +49,20 @@ Passe o ponteiro do rato sobre cada opção para consultar uma breve explicaçã
 
 ![Definições: separador Apresentação](media/SettingsDisplay-pt_PT.png)
 
-![Definições: separador Geometria e datas](media/SettingsGeometry-pt_PT.png)
+![Definições: separador Geometria e datas](media/SettingsGeometry.png)
 
 Algumas opções são particularmente úteis:
 
 - **Tipo de letra:** utiliza, por defeito, o tipo de letra da interface do Gramps. Desmarque a opção predefinida do Gramps e clique no nome do tipo de letra para pesquisar e selecionar outro tipo de letra instalado. O tipo de letra selecionado é utilizado na CFT, na legenda e nas exportações.
-- **Usar as cores de sexo do Gramps** aplica a paleta ativa do Gramps às caixas dos indivíduos, aos símbolos dos filhos e às alianças. Na paleta CFT, **Outro** aparece a amarelo-claro e **Desconhecido** a branco. Ambos têm uma entrada própria na legenda. Uma caixa branca com contorno tracejado indica que as datas são insuficientes para representar a duração de vida.
+- **Usar as cores de sexo do Gramps** (Apresentação) aplica a paleta ativa do Gramps às caixas dos indivíduos, aos símbolos dos filhos e às alianças. Na paleta CFT, **Outro** aparece a amarelo-claro e **Desconhecido** a branco. Ambos têm uma entrada própria na legenda. Uma caixa branca com contorno tracejado indica que as datas são insuficientes para representar a duração de vida.
 - **Repor valores predefinidos** repõe as definições visuais, incluindo o texto da anotação. A caixa **Mostrar dicas de interação** conserva o estado que tem nesse momento. Selecione **Aceitar** para guardar as definições em todas as vistas ou **Cancelar** para descartar as alterações.
 - **Call Name:** quando este campo do nome principal está preenchido no Gramps, é usado em lugar dos nomes próprios nos rótulos e no título da CFT. Um *Call Name* composto é tratado como uma unidade e pode ser abreviado para caber na caixa. Se o campo estiver vazio, são usados os nomes próprios registados. A mesma regra aplica-se ao filho destacado quando o casal de raiz é o dos seus pais.
+- **Abreviar palavras com mais de (caracteres)** (4–30, valor predefinido 25): define o comprimento a partir do qual as palavras são abreviadas para quatro caracteres e um ponto. Nas gerações 0 e 1, as palavras completas podem ser mantidas quando cabem na caixa. O texto que não cabe é truncado com reticências.
+- **Fator de largura das caixas** (0,5–3,0, valor predefinido 1,0): ajusta a largura das caixas dos indivíduos sem alterar a sua altura, o tamanho de letra ou os símbolos dos filhos. O aumento é limitado separadamente em cada geração pelo espaço horizontal disponível e reduzido quando o alargamento provocaria sobreposições com caixas de outras gerações.
 - **Curvatura das setas curtas / Curvatura das setas longas** (0–2,5, valor predefinido 1,0). Uma ligação de um casal parental na sua posição habitual, à esquerda ou à direita, utiliza sempre a curvatura das setas curtas. Uma ligação deslocada utiliza a curvatura das setas longas apenas quando a sua extensão horizontal excede quatro larguras da caixa individual de destino. As restantes ligações, incluindo as mais curtas dentro da mesma geração representada, utilizam a curvatura das setas curtas.
-- **Deslocamento X / Y das setas longas** (−1 a +1, valor predefinido 0). Estes controlos deslocam o segundo ponto de controlo de uma **seta longa direta**, depois de calculada a trajetória automática. Um X positivo afasta o ponto da caixa de destino pelo lado de chegada. Uma unidade em X corresponde à largura do casal de destino. Um Y positivo sobe o ponto e uma unidade em Y corresponde à altura da caixa de geração. Valores negativos deslocam o ponto no sentido oposto. O ajuste modifica a curva junto à chegada e pode fazê-la passar sobre um rótulo. Reponha os dois deslocamentos a zero para recuperar a trajetória automática.
+- **Deslocamento X / Y das setas longas diretas** (−1 a +1, valor predefinido 0). Estes controlos deslocam o segundo ponto de controlo de uma **seta longa direta**, depois de calculada a trajetória automática. Um X positivo afasta o ponto da caixa de destino pelo lado de chegada. Uma unidade em X corresponde à largura do casal de destino. Um Y positivo sobe o ponto e uma unidade em Y corresponde à altura da caixa de geração. Valores negativos deslocam o ponto no sentido oposto. O ajuste modifica a curva junto à chegada e pode fazê-la passar sobre um rótulo. Reponha os dois deslocamentos a zero para recuperar a trajetória automática.
 - **Afastamento horizontal / vertical das setas de retorno** (0–2,5, valor predefinido 1,0). Numa **seta longa que faz uma curva de retorno** para entrar na caixa de destino, estes fatores ajustam separadamente a amplitude horizontal e vertical da curva junto à chegada. O valor 1 mantém a amplitude de referência. Quando ambos estão a zero, a ponta acompanha a direção da curva à chegada à caixa.
+- **Deslocamento X / Y das setas longas de retorno** (−1 a +1, valor predefinido 0). Deslocam independentemente o segundo ponto de controlo das setas longas de retorno após a aplicação dos afastamentos de retorno. Um X positivo afasta o ponto pelo lado de chegada (uma unidade corresponde à largura do casal de destino); um Y positivo sobe o ponto (uma unidade corresponde à altura da caixa de geração). Valores negativos deslocam o ponto no sentido oposto. Os deslocamentos das setas diretas não afetam as setas de retorno. Zero repõe a posição automática. Os ajustes manuais podem introduzir sobreposições com rótulos.
 - **Anos por caixa de geração:** controla a escala temporal da visualização. Aumentar este valor reduz a altura das caixas que representam a duração de vida.
 - **Longevidade máxima presumida (anos):** define a idade acima da qual se presume que um indivíduo sem óbito registado já faleceu. O valor predefinido é de 95 anos.
 - **Anotação:** permite acrescentar texto à visualização e definir a sua posição, largura e tamanho de letra. A coordenada Y aumenta de baixo para cima. A anotação é uma definição global e não está associada a uma árvore genealógica ou a um indivíduo específico.
@@ -78,7 +81,8 @@ Abra a **Legenda** para interpretar os símbolos. Utilize a roda do rato ou os b
 - As caixas tracejadas indicam a falta de informação sobre a duração de vida.
 - Os pontos indicam a ausência da data de nascimento ou de morte.
 - As alianças representam casamentos e as alianças riscadas representam divórcios. As linhas por baixo das alianças indicam as respetivas datas, quando conhecidas.
-- As marcas nas laterais das caixas dos indivíduos indicam outros casamentos.
+- As marcas nas laterais das caixas dos indivíduos indicam outras famílias, incluindo as que não têm parceiro identificado. Respeitam a ordem das famílias definida no Gramps, independentemente das datas dos casamentos.
+- Os símbolos dos filhos seguem a ordem registada no Gramps, independentemente das datas de nascimento.
 - Os símbolos dos filhos fornecem informação sobre filhos, parceiros e descendentes, bem como sobre a mortalidade infantil e durante a infância.
 - As barras de altura reduzida indicam óbitos registados antes dos 5 anos ou entre os 5 e os 17 anos.
 - Um pequeno triângulo cinzento a apontar para cima, sobre um indivíduo da última geração, indica que existe pelo menos um progenitor biológico registado na base de dados, para além das gerações apresentadas.

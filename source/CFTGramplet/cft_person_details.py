@@ -90,6 +90,8 @@ def details(db, handle):
             seen.add(key)
             marriages.append((marriage_date_key(event_date(event)),
                               (partner_name, *event_details(db, event))))
+    # The detail view lists marriage events chronologically; this is separate
+    # from the recorded family order used for the chart's edge markers.
     marriages.sort(key=lambda item: item[0])
     return dict(name=full_name(person), id=person.get_gramps_id(),
                 birth=event_details(db, event_from_ref(db, person.get_birth_ref())),

@@ -1,4 +1,4 @@
-# Translation for the 0.9.3 Contextual Family Trees gramplet addon for Gramps.
+# Translation for the 1.0.0 Contextual Family Trees gramplet addon for Gramps.
 # Copyright (C) 2026 José Luís Cabral de Moura Borges
 # This file is distributed under the same license as the Contextual Family Trees package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
@@ -7,7 +7,7 @@
 # Catalog synchronized and validated with ChatGPT (OpenAI), 2026-12-03; existing translations retained.
 msgid ""
 msgstr ""
-"Project-Id-Version: Contextual Family Trees 0.9.3\n"
+"Project-Id-Version: Contextual Family Trees 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-11 09:30+0000\n"
 "PO-Revision-Date: 2026-12-11 09:30+0000\n"
@@ -545,12 +545,8 @@ msgstr ""
 "calcularlas."
 
 #: CFTGramplet.py:1367
-msgid ""
-"Show one tick on the outer edge of the individual box for each previous or "
-"subsequent marriage."
-msgstr ""
-"Mostrar una marca en el borde exterior de la caja individual por cada "
-"matrimonio anterior o posterior."
+msgid "Show one tick on the outer edge of the individual box for each other family, following the Gramps family order."
+msgstr "Mostrar una marca en el borde exterior de la caja de cada persona por cada otra familia, siguiendo el orden de las familias en Gramps."
 
 #: CFTGramplet.py:1368
 msgid "Show the click, zoom and pan hint when hovering over a CFT canvas."
@@ -635,8 +631,8 @@ msgid "Show ages"
 msgstr "Mostrar edades"
 
 #: CFTGramplet.py:1522
-msgid "Show previous and subsequent marriages"
-msgstr "Mostrar matrimonios anteriores y posteriores"
+msgid "Show previous and subsequent families"
+msgstr "Mostrar familias anteriores y posteriores"
 
 #: CFTGramplet.py:1523
 msgid "Show interaction hints"
@@ -768,12 +764,12 @@ msgid "Missing dates"
 msgstr "Fechas ausentes"
 
 #: cft_cairo_renderer.py:2617
-msgid "Previous marriage"
-msgstr "Matrimonio anterior"
+msgid "Previous family"
+msgstr "Familia anterior"
 
 #: cft_cairo_renderer.py:2618
-msgid "Subsequent marriage"
-msgstr "Matrimonio posterior"
+msgid "Subsequent family"
+msgstr "Familia posterior"
 
 #: cft_cairo_renderer.py:2632
 msgid "Male"
@@ -796,10 +792,8 @@ msgid "Date prefixes: ~ estimated, < before, > after, ? unknown."
 msgstr "Prefijos de fecha: ~ estimada, < antes, > después, ? desconocida."
 
 #: cft_cairo_renderer.py:2653
-msgid "Dashed empty box: insufficient dates; one edge tick per other marriage."
-msgstr ""
-"Caja vacía discontinua: fechas insuficientes; una marca en el borde por cada"
-" otro matrimonio."
+msgid "Dashed empty box: insufficient dates; one edge tick per other family."
+msgstr "Caja vacía con borde discontinuo: fechas insuficientes; una marca en el borde por cada otra familia."
 
 #: cft_person_details.py:72
 msgid "Unknown partner"
@@ -907,8 +901,8 @@ msgid "Choose the font family for the CFT, legend and exports. Gramps default fo
 msgstr "Seleccione la familia tipográfica para el CFT, la leyenda y las exportaciones. La opción predeterminada de Gramps utiliza la fuente de la interfaz cuando está disponible."
 
 #: cft_cairo_renderer.py:2582
-msgid "Known biological parent(s)"
-msgstr "Al menos un progenitor biológico conocido"
+msgid "Further ancestry recorded"
+msgstr "Ascendencia adicional registrada"
 
 #: CFTGramplet.py:1442
 msgid "_Cancel"
@@ -938,13 +932,13 @@ msgstr "Mostrar toda la leyenda"
 msgid "Scroll to zoom; drag to pan."
 msgstr "Use la rueda para acercar o alejar y arrastre para desplazar la vista."
 
-#: CFTGramplet.py:1377
-msgid "Long arrow offset X"
-msgstr "Desplazamiento X de flechas largas"
+#: CFTGramplet.py:1595
+msgid "Direct long arrow offset X"
+msgstr "Desplazamiento X de flechas largas directas"
 
-#: CFTGramplet.py:1378
-msgid "Long arrow offset Y"
-msgstr "Desplazamiento Y de flechas largas"
+#: CFTGramplet.py:1596
+msgid "Direct long arrow offset Y"
+msgstr "Desplazamiento Y de flechas largas directas"
 
 #: CFTGramplet.py:1351
 msgid "Move the second control point of direct long arrows horizontally, relative to the destination couple width. Positive values move it away from the destination; negative values bring it closer. Zero preserves the automatic horizontal position."
@@ -953,3 +947,31 @@ msgstr "Mueve horizontalmente el segundo punto de control de las flechas largas 
 #: CFTGramplet.py:1352
 msgid "Move the second control point of direct long arrows vertically, relative to the generation box height. Positive values raise the curve; negative values lower it. Zero preserves the automatic vertical position."
 msgstr "Mueve verticalmente el segundo punto de control de las flechas largas directas, en relación con la altura de la caja de generación. Los valores positivos elevan la curva; los negativos la bajan. Cero conserva la posición vertical automática."
+
+#: CFTGramplet.py:367
+msgid "Generations"
+msgstr "Generaciones"
+
+#: CFTGramplet.py:1599
+msgid "Long return arrow offset X"
+msgstr "Desplazamiento X de flechas largas de retorno"
+
+#: CFTGramplet.py:1600
+msgid "Long return arrow offset Y"
+msgstr "Desplazamiento Y de flechas largas de retorno"
+
+#: CFTGramplet.py:1568
+msgid "Move the second control point of long return arrows horizontally, relative to the destination couple width. Positive values move it away from the destination; negative values bring it closer. Zero preserves the automatic horizontal position."
+msgstr "Mueve horizontalmente el segundo punto de control de las flechas largas de retorno, en relación con el ancho de la pareja de destino. Los valores positivos lo alejan del destino; los negativos lo acercan. Cero conserva la posición horizontal automática."
+
+#: CFTGramplet.py:1570
+msgid "Move the second control point of long return arrows vertically, relative to the generation box height. Positive values raise the curve; negative values lower it. Zero preserves the automatic vertical position."
+msgstr "Mueve verticalmente el segundo punto de control de las flechas largas de retorno, en relación con la altura de la caja de generación. Los valores positivos elevan la curva; los negativos la bajan. Cero conserva la posición vertical automática."
+
+#: CFTGramplet.py:1618
+msgid "Box width factor"
+msgstr "Factor de anchura de las cajas"
+
+#: CFTGramplet.py:1589
+msgid "Adjust the width of individual boxes without changing their height, font size or child symbols. 1.0 is the original width. Each generation is limited separately by its available horizontal space."
+msgstr "Ajusta la anchura de las cajas individuales sin cambiar su altura, el tamaño de letra ni los símbolos de los hijos. 1,0 es la anchura original. Cada generación se limita por separado según el espacio horizontal disponible."

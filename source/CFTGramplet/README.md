@@ -1,8 +1,8 @@
 # Contextual Family Trees (CFT) Gramplet
 
-[Project overview](https://github.com/jlmborges/ContextualFamilyTrees) ● [Help (English)](Help.md) ● [Help (Portuguese)](Help-pt_PT.md) ● [What's New](WHATS_NEW.md) ● [Development notes](DEVELOPMENT.md)
+[Project overview](https://github.com/jlmborges/ContextualFamilyTrees) ● [Help (English)](Help.md) ● [Help (Portuguese)](Help-pt_PT.md) ● [Changelog](CHANGELOG.md) ● [Development notes](DEVELOPMENT.md)
 
-**Version 0.9.3 · Beta**
+**Version 1.0.0 · Stable**
 
 Contextual Family Trees (CFT) is a visualization design that reveals the family context of ancestors, including their lifespans, marriages and children, rather than showing only ancestral relationships.
 ![CFT Gramplet](media/screenshot.png)
@@ -12,23 +12,27 @@ It reads the active family tree without modifying genealogical records.
 
 ## Features
 
-- Compare lifespans, family size, birth order and childhood mortality.
-- Explore marriage, divorce, multiple marriages, missing data and pedigree collapse.
+- Compare lifespans, family size, recorded child order and childhood mortality.
+- Explore marriage, divorce, multiple families, missing data and pedigree collapse.
 - Select a root couple, adjust the number of ancestor generations and navigate to other people. Show a single known biological parent in ancestor generations. For a selected person without a complete union, use their complete biological parental couple and highlight the selected child.
 - Zoom, pan or open a larger, synchronized independent window. Explore the legend with its own zoom and pan controls.
 - Single-click people or child symbols for details; double-click to navigate to their CFT when a valid root exists.
 - Customize the visualization and export the complete tree as PNG, JPEG or vector PDF.
 
-## What's new in 0.9.3
+## What's new in 1.0.0
 
-- Improved classification, curvature and routing of connecting arrows.
-- Independent horizontal and vertical return clearance controls for long arrows with a return, and X/Y offsets for direct long arrows.
-- Dedicated color for Other sex, distinct from Unknown; the native Gramps palette remains available.
-- Use the primary name's Call Name in person labels when defined, retaining the usual name-selection logic otherwise.
-- Zoom and pan in the legend, independently of the tree.
-- Restore defaults retains the Show interaction hints preference.
+- Improved arrow routing and additional arrow customization options.
+- Family and child order is preserved as recorded in Gramps.
+- Improved name presentation, including support for Call Name.
+- Adjustable box widths and less aggressive name abbreviation.
+- Distinct colors for Other and Unknown sex.
+- Independent zoom and pan in the legend.
+- Revised button layout in the independent and undocked windows.
+- More compact and reorganized visual settings.
+- Updated Help and interface translations.
+- Various stability and usability improvements.
 
-See [What's New](WHATS_NEW.md) for the full release history and [Help](Help.md) for details of the new controls.
+See [Changelog](CHANGELOG.md) for the full release history and [Help](Help.md) for details of the new controls.
 
 ## Requirements and installation
 
@@ -58,7 +62,7 @@ Use the exact URL for your Gramps version. Do not use the GitHub repository's ma
 ### Step 2 — Install the CFT Gramplet
 
 1. In the Addon Manager, select **Addons** and click **Refresh**.
-2. Set the **Status** filter to **Beta** (or **All**).
+2. Set the **Status** filter to **Stable** (or **All**).
 3. Set the installation status filter to **All addons** and the **Project** filter to **All projects** or **Contextual Family Trees**. If necessary, set the **Audience** filter to **All**.
 4. Search for `Contextual Family Trees`.
 5. Click **Install** and verify that the addon is marked as installed.
@@ -78,7 +82,7 @@ The Gramplet can also be added to the sidebar in **Relationships** and **Charts*
 
 1. Open **Edit → Addon Manager** and select **Addons**.
 2. Click **Refresh** and ensure that the CFT project is enabled.
-3. Set the **Status** filter to **Beta** (or **All**) and the installation status filter to **Updates**.
+3. Set the **Status** filter to **Stable** (or **All**) and the installation status filter to **Updates**.
 4. Find **Contextual Family Trees** and install the available update.
 5. Quit and restart Gramps.
 
@@ -104,13 +108,13 @@ If you already have the source ZIP archive, you can also install it manually:
 
 ## Getting started
 
-Select a person and choose a root couple from the drop-down list, which contains the complete unions of both members of the displayed root couple. When no complete own union exists, the complete biological parental couple is used if available; the selected child is highlighted with a 50% larger symbol, a 50% thicker outline, their name and the caption “(root without partner)”. A complete pair is still required at the root, but single known biological parents are supported in the ancestor generations. If no valid root exists, the Gramplet explains why it cannot draw a CFT. The root menu is sorted by recorded marriage date, with stable family identifiers used to break ties. By default, the visualization displays the root (generation 0) and two ancestor generations. The generation control allows one to six ancestor generations; for legibility, up to four ancestor generations (five levels including the root) are recommended.
+Select a person and choose a root couple from the drop-down list, which contains the complete unions of both members of the displayed root couple. When no complete own union exists, the complete biological parental couple is used if available; the selected child is highlighted with a 50% larger symbol, a 50% thicker outline, their name and the caption “(root without partner)”. A complete pair is still required at the root, but single known biological parents are supported in the ancestor generations. If no valid root exists, the Gramplet explains why it cannot draw a CFT. The root menu follows the family order stored in Gramps: both partners’ lists are merged without duplicates, preserving their relative orders when compatible. If orders conflict, the active partner’s order takes precedence (the father’s if neither partner is active). The initial root is the first eligible family of the active person, unless an existing or explicitly chosen root is retained. Children are shown in their recorded family order, independently of birth dates. By default, the visualization displays the root (generation 0) and two ancestor generations. The generation control allows one to six ancestor generations; for legibility, up to four ancestor generations (five levels including the root) are recommended.
 
 A progress bar is displayed while preparing a new tree. Data reading is performed in short steps so that the interface can process events. Only the selected root union is prepared; previously visited unions can be reused while the current data and settings remain valid.
 
-Use **Open window** for a larger view that follows the Gramplet's current tree. Scroll or use **+/−** to zoom, drag to pan when zoomed in, and choose **Fit to window** to restore the complete view. Click a person or child symbol for further details (after a short double-click interval). Double-click to navigate directly to that person's CFT when a complete root couple exists (their own or their biological parents); otherwise a warning is displayed without changing the current CFT or active person. Both actions work in the sidebar and independent window. **Edit person** opens the native Gramps editor without changing the root, and saving refreshes the CFT. **Set as CFT root** follows the same rule. Use the native Gramps navigation history to return to a previous person. **Show interaction hints** in Settings toggles the canvas hover hint. **Restore defaults** leaves this preference unchanged.
+Use **Open window** for a larger view that follows the Gramplet's current tree. Scroll to zoom, drag to pan when zoomed in, and use the **Fit to window** icon next to the footer citation to restore the complete view. Click a person or child symbol for further details (after a short double-click interval). Double-click to navigate directly to that person's CFT when a complete root couple exists (their own or their biological parents); otherwise a warning is displayed without changing the current CFT or active person. When navigating from a complete couple, the displayed family is retained. Both actions work in the sidebar and independent window. **Edit person** opens the native Gramps editor without changing the root, and saving refreshes the CFT. **Set as CFT root** follows the same rule. Use the native Gramps navigation history to return to a previous person. **Show interaction hints** in Settings toggles the canvas hover hint. **Restore defaults** leaves this preference unchanged.
 
-**Settings** groups options into Display, Geometry & dates, and Annotation. The **Use Gramps gender colors** checkbox in Geometry & dates selects the native Gramps palette instead of the original CFT colors (the default). Both palettes distinguish Male, Female, Other and Unknown; Other is soft yellow and Unknown is white in the CFT palette. The primary name’s Call Name, when defined, takes precedence over the given names in person labels. Individual label size and title size are independent. The arrowhead size factor and the missing-date dot size factor both default to 1.0 (their visual reference sizes). The arrowhead reference is the former factor 1.5. Hover over any setting to see its explanation. Normal connections within the binary tree template always use **Short arrow curvature**, independently of horizontal span. Connections outside the template can use **Long arrow curvature** when their horizontal span exceeds four individual destination box widths. The two **Arrow return** clearance controls apply only to long arrows with a return. **Long arrow offset X / Y** adjusts the second control point of direct long arrows; zero restores the automatic route. See [Help](Help.md) for the ranges and interpretation of these controls. Previous and subsequent marriages can be shown using edge ticks. The **Years per generation box** setting controls the common vertical time scale for the lifespan boxes. **Auto** (at least 100 years) is the default; select a manual value from 100 to 250 years to help prevent overlap in couples with large age differences. This is independent of the maximum assumed lifespan (95 years by default) used to represent people with unknown death dates. Children without recorded death, partner or descendants are presumed alive up to that same threshold. For older children, or those with an undated recorded death, dated life events such as confirmation or residence establish the minimum known age. Without sufficient evidence, the missing-news triangle is used. A full bar indicates presumed or last-known life, or death in adulthood, regardless of age at the last evidence of life. Reduced bars are reserved for recorded deaths under 5 or at ages 5–17. Relationship symbols retain their priority.
+**Settings** groups options into Display, Geometry & dates, and Annotation. The **Use Gramps gender colors** checkbox in Display selects the native Gramps palette instead of the original CFT colors (the default). Both palettes distinguish Male, Female, Other and Unknown; Other is soft yellow and Unknown is white in the CFT palette. The primary name’s Call Name, when defined, takes precedence over the given names in person labels. Individual label size and title size are independent. The arrowhead size factor and the missing-date dot size factor both default to 1.0 (their visual reference sizes). The arrowhead reference is the former factor 1.5. Hover over any setting to see its explanation. Normal connections within the binary tree template always use **Short arrow curvature**, independently of horizontal span. Connections outside the template can use **Long arrow curvature** when their horizontal span exceeds four individual destination box widths. The two **Arrow return** clearance controls apply only to long arrows with a return. **Direct long arrow offset X / Y** and **Long return arrow offset X / Y** independently adjust the second control point of direct and return long arrows; zero restores the automatic route. See [Help](Help.md) for the ranges and interpretation of these controls. Other families can be shown using edge ticks, following the individual’s Gramps family order, including families without an identified partner. The **Years per generation box** setting controls the common vertical time scale for the lifespan boxes. **Auto** (at least 100 years) is the default; select a manual value from 100 to 250 years to help prevent overlap in couples with large age differences. This is independent of the maximum assumed lifespan (95 years by default) used to represent people with unknown death dates. Children without recorded death, partner or descendants are presumed alive up to that same threshold. For older children, or those with an undated recorded death, dated life events such as confirmation or residence establish the minimum known age. Without sufficient evidence, the missing-news triangle is used. A full bar indicates presumed or last-known life, or death in adulthood, regardless of age at the last evidence of life. Reduced bars are reserved for recorded deaths under 5 or at ages 5–17. Relationship symbols retain their priority.
 These estimates do not change the genealogical records.
 
 **Legend** explains the visual encoding and supports independent zoom (mouse wheel or +/−), pan and **Fit to window**. These controls do not affect the tree or exports.
@@ -135,5 +139,5 @@ Borges, J. (2019). A contextual family tree visualization design.
 
 ## Feedback and development
 
-Version 0.9.3 is a beta release. Feedback on usability, visualization correctness, stability and installation is welcome via the [Gramps forum discussion](https://gramps.discourse.group/t/introducing-the-contextual-family-tree-cft-gramplet-beta-0-9-0/10288) or [GitHub Issues](https://github.com/jlmborges/ContextualFamilyTrees/issues).
+Version 1.0.0 is the first stable release. Feedback on usability, visualization correctness, stability and installation is welcome via the [Gramps forum discussion](https://gramps.discourse.group/t/introducing-the-contextual-family-tree-cft-gramplet-beta-0-9-0/10288) or [GitHub Issues](https://github.com/jlmborges/ContextualFamilyTrees/issues).
 For source organization, implementation notes and validation, see [DEVELOPMENT.md](DEVELOPMENT.md).

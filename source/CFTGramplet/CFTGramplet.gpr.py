@@ -21,9 +21,8 @@
 
 from gramps.version import major_version, VERSION_TUPLE
 
-# Upper limit = the version in Gramps master (beta). This deliberately stops
-# the addon from loading after the next release, so it gets retested and
-# re-evaluated. Do not widen it without testing.
+# Restrict loading to the configured Gramps compatibility range.
+# Review and test newer versions before raising the upper limit.
 if (5, 2, 0) <= VERSION_TUPLE <= (6, 2, 0):
     register(
         GRAMPLET,
@@ -33,10 +32,10 @@ if (5, 2, 0) <= VERSION_TUPLE <= (6, 2, 0):
         description=_(
             "Contextual Family Trees - active person, spouses and their parental families"
         ),
-        version="0.9.3",
+        version="1.0.0",
         # Compatibility and status
         gramps_target_version=major_version,
-        status=BETA,
+        status=STABLE,
         # Loading
         fname="CFTGramplet.py",
         gramplet="CFTGramplet",

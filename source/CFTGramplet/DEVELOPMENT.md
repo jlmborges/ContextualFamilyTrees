@@ -2,9 +2,9 @@
 
 [README.md](README.md) ● [Help.md](Help.md) ● [DEVELOPMENT.md](DEVELOPMENT.md)
 
-Development notes for beta 0.9.3 — tested with Gramps 6.0.8. Registration is set to 0.9.3 (BETA).
+Development notes for 1.0.0 Stable. The 1.0.0 baseline was based on 0.9.3_dev08 and tested with Gramps 6.0.8. The final source archive is based on RC11.
 
-Beta 0.9.0 was based on internal development build 1.0.59. The 1.0.x version numbers in the historical notes below refer to internal builds, not to previous distributed releases. The current behavior is summarized in the data flow and post-0.9.0 development sections; historical descriptions may no longer apply.
+Beta 0.9.0 was based on internal development build 1.0.59. The 1.0.x version numbers in the early historical notes below refer to internal builds, not to previous distributed releases. The current behavior is summarized in the data flow and post-0.9.0 development sections; historical descriptions may no longer apply.
 
 For installation and usage, see [README.md](README.md).
 
@@ -633,3 +633,129 @@ Before publishing, manually test GTK/Gramps: switch databases, select a complete
 - Complete the code and comment review, including preference validation, the degenerate arrowhead case and reuse of base connector control points. Preserve the established connector classification and geometry.
 - Finalize both illustrated Help guides, all seven interface translations, both READMEs and the release history.
 - Set registration to 0.9.3 (BETA). Preserve the existing MANIFEST.beta and packaging configuration. Final Gramps integration and Addon Manager installation checks remain part of the deployment process.
+
+
+### 0.9.3_dev01 (experimental)
+
+- Compact the main controls into one row (ancestor generations, Open, Settings, Save, Legend, Help), with full labels available as tooltips for abbreviated controls. Keep the marriage selector on a separate full-width second row.
+- Hide both rows automatically when the panel is in the native Gramps detached window, restoring them on redock. Leave the preview zoom controls, status, progress bar and citation footer available. The CFT Open window functionality is unchanged.
+- Update compact interface strings in all seven translation catalogs. Keep the numeric registration at 0.9.3 (BETA) for local testing. No changes to scene construction, rendering or export. Interactive Gramps validation remains pending.
+
+### 0.9.3_dev02 (experimental)
+
+- Restore the original full control labels and their existing translations. Keep the generation selector at its natural width and let the five action buttons expand across the remaining width. Retain the full-width marriage selector on the second row.
+- Preserve dev01 Dock/Undock visibility handling, all button actions and the renderer. Interactive validation in Gramps remains pending.
+
+
+### 0.9.3_dev04 (experimental)
+
+- Preserve the dev03 single-row layout. Replace only the Save and Help theme icons with a floppy disk and circled question mark drawn in the GTK theme foreground colour, so their meaning is consistent across platforms. Preserve tooltips, accessibility names and button actions. Interactive validation in Gramps remains pending.
+
+### 0.9.3_dev05 (experimental)
+
+- In native Gramps Undock windows, integrate the clickable citation with the host's Help and Close action row. Replace the zoom toolbar there with one Fit to window pictogram, using an existing GTK header bar if available and otherwise the action row. Preserve native window decorations, scroll zoom, drag pan and the original docked, Open window and Legend controls. Restore the original preview controls on redock or when host integration is unavailable. No new translatable strings. Interactive Gramps validation remains pending.
+
+
+### 0.9.3_dev07 (experimental)
+
+- Preserve the displayed complete family during double-click and Set as CFT root navigation. Hit regions retain the family handle; child symbols retain person-only navigation. The current root retains its exact handle, while merged repeated unions of the same pair use the existing chronological selection rule. Partial pairs retain the existing eligibility rules. No geometry, preprocessing, ordering, registration or packaging changes. Interactive Gramps validation remains pending.
+
+
+### 0.9.3_dev08 (experimental)
+
+- Add independent X and Y offsets for long return arrows, applied to P2 after return clearances and included in horizontal fitting. Preserve direct offset behavior and all connector classification; zero offsets preserve dev07 geometry. Update both Help texts, release notes and seven translation catalogs. Interactive validation and refreshed Geometry & dates screenshots remain pending.
+
+
+### 1.0.0 Stable — release source archive (2026-12-15)
+
+- Based on dev08, with the family-context navigation and independent long-return offsets validated by the author in Gramps. Refresh the Geometry & dates screenshot, using the new English capture in both Help guides, and clarify four code comments/docstrings. No executable changes outside registration metadata. Update the version/status and documentation; retain MANIFEST.beta as supplied. Distribution packaging and final Addon Manager checks remain to be performed.
+
+
+### 1.0.0 RC01 (2026-12-16)
+
+- Ported family-order logic from 1.0.05 (future 1.1) only: root menu merges both stored family sequences, with active-partner priority on conflicts; edge ticks count previous/subsequent family records rather than marriage events.
+- The adapter now passes a pair-specific ordered sequence of biological child IDs per family (families[].child_order_by_parents). The dependency-free preprocessor also accepts families[].child_order for an explicit family sequence supplied by other adapters, and preserves chronological fallback for children not covered by an explicit order.
+- Preserve existing child membership, deduplication, and complete-root eligibility. Repeated family records for one pair are still merged: their compatible child sequences are merged consistently in the recorded family order, prioritizing the first parent's list if conflicting, independently of the displayed row. This ensures repeated couple slots carry the same child IDs in the same order and avoids incorrect connector origins.
+- The existing chronological representative for repeated family records is retained for navigation and edge ticks, not used to sort the family menu or children. Marriage and divorce dates remain available to the temporal geometry.
+- No single-root mode or related changes from the 1.1 development line. Family tick UI/legend strings and their seven translations were ported. Help text and both legend illustrations updated using the standalone Cairo renderer. Display Settings screenshots require regeneration in Gramps.
+- Automated checks passed for missing dates, reversed date order, merged and partial families, family ticks, legacy fallback, root eligibility, adapter order, and standalone Cairo drawing/hit regions. Candidate for local testing, not yet validated interactively in Gramps.
+
+
+### 1.0.0 RC02 (2026-12-16)
+
+- RC01 family/child ordering unchanged. Clarify family ordering in Help.
+- Default name_length is now 25 (previously 7), with the original 4–30 range and algorithms. Saved user values remain unchanged; Restore defaults loads 25.
+- Box width factor 1.0–3.0 is stored in visual preferences, default 1.0. The layout clamps its effective common expansion to the tightest visible binary slot. The reference box_width stays unchanged for font size, child width and ring radius; width_at applies the effective factor for adult boxes, hit regions and connector destinations. No vertical scale or default geometry change.
+- Current registration remains 1.0.0 (BETA). Settings screenshots remain pending regeneration in Gramps.
+- Standalone validation passed for all six supported ancestor generation counts: identical RC01 pixels and hit geometry with original settings, correct width caps, destination arrow positions, and raster/vector exports. Interactive Gramps validation is still required.
+
+
+### 1.0.0 RC03 (2026-12-16)
+
+- Adjust relative generation width multipliers to 1.50, 1.35, 1.20 and 1.00 for generations 0, 1, 2 and later respectively.
+- Use the same multipliers for box widths and the maximum effective common width factor.
+- All RC02 name settings, source order, vertical geometry, reference glyph/font sizes, and UI controls are unchanged. The registration remains 1.0.0 (BETA), pending Gramps validation.
+- Standalone checks passed across all six ancestor-generation counts, with width factors 1, 1.5, 2 and 3. Verified box width bounds, unchanged reference sizes and vertical positions, Cairo rendering/hit regions, and arrow destination edges.
+
+
+### 1.0.0 RC04 (2026-12-16)
+
+- Replace the common box width factor cap with an adaptive, per-generation limit in width_at(). Preserve each generation's slot clearance; the requested factor remains stored and the original width at factor 1.0 is unchanged.
+- Generation multipliers, vertical geometry, reference label/child-symbol sizes, source ordering and name abbreviation are unchanged.
+- Update the existing width-control tooltip and both Help languages to describe the adaptive behavior. Registration remains 1.0.0 (BETA), pending Gramps validation.
+- Standalone checks passed across all six ancestor-generation counts, with width factors 1, 1.5, 2 and 3. RC03 and RC04 render identically at factor 1.0; independently capped widths, non-worsening cross-generation horizontal clearance, Cairo hit regions and arrow destinations verified.
+- Where vertical box envelopes of different visible generations intersect, reduce the added width proportionally to preserve horizontal separation where the baseline permits it. The original geometry is never reduced or otherwise changed. Canonical duplicate couples are considered only once.
+
+
+### 1.0.0 RC05 (2026-12-16)
+
+- Settings dialog layout only: move the Gramps colors control to Display, arrange Geometry & dates with general parameters (including lifespan scale) on the left and arrow parameters on the right. Wrap longer geometry labels to avoid excessive dialog width.
+- Preserve all controls, keys, values, tips, persistence and Restore defaults behavior. The annotation editor's sizing is unchanged for the initial compact-layout test.
+- No changes to preprocessing, renderer, or translations. Refresh Settings screenshots after visual validation. Registration remains 1.0.0 (BETA).
+- Mocked GTK settings checks passed: all control values round-trip, both columns have unique grid cells, colors appear in Display, Cancel does not save, and Restore defaults preserves interaction hints. Actual GTK window sizing requires testing in Gramps.
+
+
+### 1.0.0 RC06 (2026-12-16)
+
+- Set annotation editor minimum content height to 150 px and disable vertical expansion (top-aligned); scrolling and saved content unchanged.
+- Clarify the triangle legend label as "Further ancestry recorded", with translations in all seven languages. The triangle's behavior is unchanged.
+- Settings and legend screenshots to be updated after the user's visual capture. No change to layout or preprocessing of the CFT itself. Registration remains 1.0.0 (BETA).
+
+
+### 1.0.0 RC07 (2026-12-16)
+
+- Restore the annotation editor's original vertical expansion and alignment. The only sizing change relative to RC05 is the minimum content height (220 to 150 px). The actual minimum dialog size still depends on the minimum requisition of the other notebook pages.
+- Preserve the updated legend and translations from RC06. No rendering, data or other settings changes.
+
+
+### 1.0.0 RC08 (2026-12-16)
+
+- Remove Geometry & dates label wrapping, which caused GTK to overestimate the dialog minimum height. Preserve the two-column layout.
+- Compact numeric inputs on Display and Annotation; place Display checkboxes in two columns. Preserve annotation editor expansion and 150 px minimum content height. No additional scrolling containers.
+- Real GTK 3 tests of the English dialog with Sans 11: minimum height decreased from 697 to 499 px; the annotation editor measured 179 px initially, 380 px after expansion and 179 px after shrinking the dialog. Inspected all three pages. Windows/Gramps visual validation remains pending.
+- Settings persistence, Cancel and Restore defaults checks passed. No changes to the rendering engine, preprocessing, data adapter, default values or translation strings.
+
+
+### 1.0.0 RC09 (2026-12-16)
+
+- Restore the Display tab layout from RC07 (original full-width numeric controls, font selector and single-column checkboxes). Preserve the RC08 Geometry & dates and Annotation layouts.
+- No other functional changes.
+
+
+### 1.0.0 RC10 (2026-12-16)
+
+- Replace main Gramplet, Display, Geometry & dates and Annotation illustrations with the user-supplied Gramps captures. Use the same English captures for both Help languages. Remove obsolete notes about the old settings captures. No code, configuration or translation changes.
+
+
+### 1.0.0 RC11 (2026-12-16)
+
+- Allow Box width factor values of 0.5–3.0 in both UI and preference validation. Keep default 1.0, step 0.1, the existing independent expansion limits, vertical geometry and reference glyph sizes. Update the tooltip, its seven translations and both Help texts.
+- Verified layout, rendered images and arrow destinations across one to six ancestor generations and factors 0.5, 0.7, 0.9, 1, 1.5, 2 and 3. Values of 1 and above render identically to RC10; setting persistence, Cancel and Restore defaults checks passed.
+
+
+### 1.0.0 Stable — final source archive (2026-12-16)
+
+- Finalize RC11 as version 1.0.0, with registration status STABLE and the default EVERYONE audience.
+- Rename WHATS_NEW.md to CHANGELOG.md and consolidate the final release features into one public release entry; retain intermediate development history here. Update README installation and upgrade instructions.
+- Preserve the RC11 application code, translations, Help, media and MANIFEST.beta packaging configuration unchanged. The optional single root remains in the separate 1.1 development line.
+- Source archive prepared for publication; distribution builds and Addon Manager listing checks remain separate.

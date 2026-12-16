@@ -1,4 +1,4 @@
-# Translation for the 0.9.3 Contextual Family Trees gramplet addon for Gramps.
+# Translation for the 1.0.0 Contextual Family Trees gramplet addon for Gramps.
 # Copyright (C) 2026 José Luís Cabral de Moura Borges
 # This file is distributed under the same license as the Contextual Family Trees package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
@@ -7,7 +7,7 @@
 # Catalog synchronized and validated with ChatGPT (OpenAI), 2026-12-03; existing translations retained.
 msgid ""
 msgstr ""
-"Project-Id-Version: Contextual Family Trees 0.9.3\n"
+"Project-Id-Version: Contextual Family Trees 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-11 09:30+0000\n"
 "PO-Revision-Date: 2026-12-11 09:30+0000\n"
@@ -538,12 +538,8 @@ msgstr ""
 "erlauben."
 
 #: CFTGramplet.py:1367
-msgid ""
-"Show one tick on the outer edge of the individual box for each previous or "
-"subsequent marriage."
-msgstr ""
-"Für jede frühere oder spätere Ehe eine Markierung am äußeren Rand des "
-"Personenkastens anzeigen."
+msgid "Show one tick on the outer edge of the individual box for each other family, following the Gramps family order."
+msgstr "Für jede weitere Familie einen Strich am äußeren Rand des Personenfeldes anzeigen, entsprechend der Familienreihenfolge in Gramps."
 
 #: CFTGramplet.py:1368
 msgid "Show the click, zoom and pan hint when hovering over a CFT canvas."
@@ -628,8 +624,8 @@ msgid "Show ages"
 msgstr "Alter anzeigen"
 
 #: CFTGramplet.py:1522
-msgid "Show previous and subsequent marriages"
-msgstr "Frühere und spätere Ehen anzeigen"
+msgid "Show previous and subsequent families"
+msgstr "Vorherige und nachfolgende Familien anzeigen"
 
 #: CFTGramplet.py:1523
 msgid "Show interaction hints"
@@ -761,12 +757,12 @@ msgid "Missing dates"
 msgstr "Fehlende Datumsangaben"
 
 #: cft_cairo_renderer.py:2617
-msgid "Previous marriage"
-msgstr "Frühere Ehe"
+msgid "Previous family"
+msgstr "Vorherige Familie"
 
 #: cft_cairo_renderer.py:2618
-msgid "Subsequent marriage"
-msgstr "Spätere Ehe"
+msgid "Subsequent family"
+msgstr "Nachfolgende Familie"
 
 #: cft_cairo_renderer.py:2632
 msgid "Male"
@@ -789,10 +785,8 @@ msgid "Date prefixes: ~ estimated, < before, > after, ? unknown."
 msgstr "Datumspräfixe: ~ geschätzt, < vor, > nach, ? unbekannt."
 
 #: cft_cairo_renderer.py:2653
-msgid "Dashed empty box: insufficient dates; one edge tick per other marriage."
-msgstr ""
-"Gestrichelter leerer Kasten: unzureichende Daten; eine Randmarkierung je "
-"weiterer Ehe."
+msgid "Dashed empty box: insufficient dates; one edge tick per other family."
+msgstr "Leeres gestricheltes Feld: unzureichende Datumsangaben; ein Randstrich pro weiterer Familie."
 
 #: cft_person_details.py:72
 msgid "Unknown partner"
@@ -898,8 +892,8 @@ msgid "Choose the font family for the CFT, legend and exports. Gramps default fo
 msgstr "Wählen Sie die Schriftfamilie für CFT, Legende und Exporte. Der Gramps-Standard verwendet nach Möglichkeit die Schrift der Benutzeroberfläche."
 
 #: cft_cairo_renderer.py:2582
-msgid "Known biological parent(s)"
-msgstr "Mindestens ein biologischer Elternteil bekannt"
+msgid "Further ancestry recorded"
+msgstr "Weitere Vorfahren erfasst"
 
 #: CFTGramplet.py:1442
 msgid "_Cancel"
@@ -929,13 +923,13 @@ msgstr "Gesamte Legende anzeigen"
 msgid "Scroll to zoom; drag to pan."
 msgstr "Zum Zoomen scrollen; zum Verschieben ziehen."
 
-#: CFTGramplet.py:1377
-msgid "Long arrow offset X"
-msgstr "X-Versatz langer Pfeile"
+#: CFTGramplet.py:1595
+msgid "Direct long arrow offset X"
+msgstr "X-Versatz langer direkter Pfeile"
 
-#: CFTGramplet.py:1378
-msgid "Long arrow offset Y"
-msgstr "Y-Versatz langer Pfeile"
+#: CFTGramplet.py:1596
+msgid "Direct long arrow offset Y"
+msgstr "Y-Versatz langer direkter Pfeile"
 
 #: CFTGramplet.py:1351
 msgid "Move the second control point of direct long arrows horizontally, relative to the destination couple width. Positive values move it away from the destination; negative values bring it closer. Zero preserves the automatic horizontal position."
@@ -944,3 +938,31 @@ msgstr "Verschiebt den zweiten Kontrollpunkt langer direkter Pfeile horizontal r
 #: CFTGramplet.py:1352
 msgid "Move the second control point of direct long arrows vertically, relative to the generation box height. Positive values raise the curve; negative values lower it. Zero preserves the automatic vertical position."
 msgstr "Verschiebt den zweiten Kontrollpunkt langer direkter Pfeile vertikal relativ zur Höhe des Generationskastens. Positive Werte heben die Kurve an, negative senken sie. Null behält die automatische vertikale Position bei."
+
+#: CFTGramplet.py:367
+msgid "Generations"
+msgstr "Generationen"
+
+#: CFTGramplet.py:1599
+msgid "Long return arrow offset X"
+msgstr "X-Versatz langer Rückkehrpfeile"
+
+#: CFTGramplet.py:1600
+msgid "Long return arrow offset Y"
+msgstr "Y-Versatz langer Rückkehrpfeile"
+
+#: CFTGramplet.py:1568
+msgid "Move the second control point of long return arrows horizontally, relative to the destination couple width. Positive values move it away from the destination; negative values bring it closer. Zero preserves the automatic horizontal position."
+msgstr "Verschiebt den zweiten Kontrollpunkt langer Rückkehrpfeile horizontal relativ zur Breite des Zielpaares. Positive Werte entfernen ihn vom Ziel, negative bringen ihn näher. Null behält die automatische horizontale Position bei."
+
+#: CFTGramplet.py:1570
+msgid "Move the second control point of long return arrows vertically, relative to the generation box height. Positive values raise the curve; negative values lower it. Zero preserves the automatic vertical position."
+msgstr "Verschiebt den zweiten Kontrollpunkt langer Rückkehrpfeile vertikal relativ zur Höhe des Generationskastens. Positive Werte heben die Kurve an, negative senken sie. Null behält die automatische vertikale Position bei."
+
+#: CFTGramplet.py:1618
+msgid "Box width factor"
+msgstr "Kastenbreitenfaktor"
+
+#: CFTGramplet.py:1589
+msgid "Adjust the width of individual boxes without changing their height, font size or child symbols. 1.0 is the original width. Each generation is limited separately by its available horizontal space."
+msgstr "Passt die Breite der Personenkästen an, ohne ihre Höhe, Schriftgröße oder Kindersymbole zu ändern. 1,0 ist die ursprüngliche Breite. Jede Generation wird separat durch den verfügbaren horizontalen Platz begrenzt."

@@ -89,8 +89,127 @@ def marriage_year(value):
     return value.year, ('s' if value.qualifier == 'exact' else 'n')
 
 # Family and individual field construction.
+def merge_family_order(primary, secondary):
+    """Merge two stored sequences, prioritizing the first on conflicts."""
+    primary, secondary = tuple(dict.fromkeys(primary)), tuple(dict.fromkeys(secondary))
+    handles = tuple(dict.fromkeys((*primary, *secondary)))
+    successors = {fh: set() for fh in handles}
+    for first, second in zip(primary, primary[1:]):
+        successors[first].add(second)
+
+    def reaches(start, target):
+        pending, visited = [start], set()
+        while pending:
+            node = pending.pop()
+            if node == target:
+                return True
+            if node not in visited:
+                visited.add(node)
+                pending.extend(successors[node])
+        return False
+
+    # A conflicting secondary ordering must not reverse the primary sequence.
+    for first, second in zip(secondary, secondary[1:]):
+        if not reaches(second, first):
+            successors[first].add(second)
+
+    # Stable topological order: prefer primary entries when unconstrained.
+    incoming = dict.fromkeys(handles, 0)
+    for following in successors.values():
+        for fh in following:
+            incoming[fh] += 1
+    ordered = []
+    while incoming:
+        fh = next(h for h in handles if h in incoming and incoming[h] == 0)
+        ordered.append(fh)
+        del incoming[fh]
+        for following in successors[fh]:
+            incoming[following] -= 1
+    return ordered
+
+
+def family_tick_counts(person, current_handle):
+    """Count other recorded families before and after the displayed family.
+
+    Use the source adapter's ordered family list, including families without
+    marriage events or identified partners. Dates do not determine the order.
+    Do not infer a position if the displayed family cannot be identified.
+    """
+    if not person or not current_handle:
+        return 0, 0
+    handles = [f['handle'] for f in person.get('families', ())]
+    if current_handle not in handles:
+        return 0, 0
+    index = handles.index(current_handle)
+    return index, len(handles) - index - 1
+
+
+def displayed_family(h, w, ancestor, root_family_handle):
+    """Resolve the family represented by this row for edge ticks only.
+
+    Complete ancestral pairs use the same representative record as existing
+    navigation when the CFT merges repeated unions. Partial pairs use the
+    child's actual biological parental family.
+    """
+    if root_family_handle is not None:
+        return root_family_handle
+    if h and w:
+        pair = (h['id'], w['id'])
+        candidates = [f for p in (h, w) for f in p.get('families', ())
+                      if (f['father'], f['mother']) == pair]
+        if candidates:
+            return min(candidates, key=lambda f: (marriage_date_key(f['date']),
+                                                   f['id'], f['handle']))['handle']
+    return ancestor.get('parent_family_handle') if ancestor else None
+
+
+def ordered_children(candidates, h, w, pair):
+    """Use explicit family child order; retain existing membership and deduplication.
+
+    Repeated family records are still merged into one displayed couple. If
+    several records contribute children, merge their compatible sequences in
+    stored family order, giving the first parent's list priority. Keep the
+    result independent of the displayed family/slot so repeated rows retain
+    identical child anchors for canonical connector routing.
+    Legacy inputs with no explicit order retain chronological ordering.
+    """
+    by_id = {p['id']: p for p in candidates}
+    records = {}
+    for parent in (h, w):
+        if parent:
+            for family in parent.get('families', ()):
+                records.setdefault(family['handle'], family)
+    ordered = []
+    for family in records.values():
+        # The Gramps adapter supplies a pair-specific order to exclude
+        # non-biological child references and keep partial parentage correct.
+        by_pair = family.get('child_order_by_parents')
+        if by_pair is not None:
+            sequence = by_pair.get(pair, ())
+        elif (family.get('father') or '', family.get('mother') or '') == pair:
+            # Other adapters may supply a single explicit list per family.
+            sequence = family.get('child_order', ())
+        else:
+            sequence = ()
+        explicit = list(dict.fromkeys(pid for pid in sequence if pid in by_id))
+        if explicit:
+            ordered = merge_family_order(ordered, explicit) if ordered else explicit
+    seen = set(ordered)
+    missing = (p for pid, p in by_id.items() if pid not in seen)
+    # A fallback is necessary only for children not covered by source order.
+    return [by_id[pid] for pid in ordered] + sorted(
+        missing, key=lambda p: (year(p['birth']) is None, year(p['birth']) or 0,
+                                month(p['birth']) or 0))
+
+
 def other_marriages(person, spouse_id):
-    """Return the current partner order, count and other married partners."""
+    """Return legacy chronological marriage order, count and other married partners.
+
+    Retained for compatibility with standalone inputs that do not supply
+    an explicit family list, and for the existing additional-marriages
+    output. When a family list is supplied, family_tick_counts determines
+    the order of the graphical family markers instead.
+    """
     if not person:
         return None, 0, []
     marriages = [m for m in person['marriages'] if m['status'] in ('M', 'D', 'A')]
@@ -222,14 +341,16 @@ def adjust_spouses(r):
             r[m] = r[h]
 
 # Binary ancestry traversal.
-def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=95, avg_age=65, wed_age=20, minor_age=18, infant_age=5):
+def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=95, avg_age=65, wed_age=20, minor_age=18, infant_age=5, root_family_handle=None):
     """Build breadth-first binary couple slots and additional marriage records.
 
-    The internal root slot and generation are both 1; children of slot k
-    occupy slots 2*k and 2*k+1. The controller requests one extra generation
+    The internal root slot and generation are both 1; the parent slots of
+    slot k are 2*k and 2*k+1. The controller requests one extra generation
     for the child-to-ancestor links at the upper boundary. Empty slots are
-    retained, and children are sorted by birth year and month. Returns
-    (couple_rows, other_marriages); the input people mapping is not modified.
+    retained. Recorded family and child order takes precedence over dates
+    when supplied by the adapter. Legacy inputs retain date-based ordering.
+    Returns (couple_rows, other_marriages), including the legacy chronological
+    marriage summary; the input people mapping is not modified.
     """
     if not root_h or not root_m or root_h not in people or root_m not in people:
         raise ValueError('Both root IDs must be known.')
@@ -263,14 +384,25 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
            'cas_split_c': ('s' if marriage and not marriage['split'] else split_c) if has_couple else None}
         r.update(person_fields(h, 'h', cas, cas_c, reference_year, max_age, avg_age, wed_age))
         r.update(person_fields(w, 'm', cas, cas_c, reference_year, max_age, avg_age, wed_age))
+        family_handle = displayed_family(h, w, people.get(ancestor_id),
+                                         root_family_handle if slot == 1 else None)
         for p, spouse, suffix in ((h, mid, 'h'), (w, hid, 'm')):
+            # Explicit source family order takes precedence for graphical markers.
+            if p is not None and 'families' in p:
+                before, after = family_tick_counts(p, family_handle)
+                r[f'family_before_{suffix}'] = before
+                r[f'family_after_{suffix}'] = after
+            # Retain the chronological marriage fields and additional records
+            # for compatibility. The renderer uses these fields only when
+            # explicit family-marker counts are absent.
             order, total, additional = other_marriages(p, spouse)
             r[f'cas_order_{suffix}'] = order
             r[f'cas_total_{suffix}'] = total
             if order is not None:
                 r[f'cas_before_{suffix}'] = order - 1
             else:
-                # Without a central marriage, compare known other marriages to the estimated label position.
+                # Legacy fallback without a central marriage: compare known
+                # other marriage dates to the estimated label position.
                 births = [year(v['birth']) for v in (h, w) if v]
                 known_births = [b for b in births if b is not None]
                 ref = max(known_births) + 25 if known_births else None
@@ -282,7 +414,8 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
                     r[f'cas{index}d_{suffix}'] = year(item['date'])
                     r[f'cas{index}s_{suffix}'] = item['spouse']
         if h or w:
-            children = sorted(children_by_parents.get((hid, mid), []), key=lambda p: (year(p['birth']) is None, year(p['birth']) or 0, month(p['birth']) or 0))
+            children = ordered_children(children_by_parents.get((hid, mid), []),
+                                        h, w, (hid, mid))
             r['child_ids'] = [p['id'] for p in children]
             r['filhos'] = len(children)
             r['genero'] = ''.join(p['sex'] for p in children)

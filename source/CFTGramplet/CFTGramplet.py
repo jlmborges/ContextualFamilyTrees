@@ -46,7 +46,7 @@ from datetime import date
 import re
 import sys
 import unicodedata
-from gi.repository import Gtk, GLib, Gdk
+from gi.repository import Gtk, GLib, Gdk, GObject
 try:
     from gi.repository import Pango, PangoCairo
     _PANGO = (Pango, PangoCairo)
@@ -58,11 +58,11 @@ if _plugin_dir not in sys.path:
     sys.path.insert(0, _plugin_dir)
 from cft_viewport import Viewport
 from cft_preferences import PREFERENCES, MIN_GENERATIONS, MAX_GENERATIONS
-from cft_preprocessing import compute
+from cft_preprocessing import compute, marriage_date_key
 from cft_gramps_adapter import (SNAPSHOTS, ReadMetrics, MeasuredDatabase,
                                 diagnostic_print, flush_diagnostics, phase_trace, PROFILE_SNAPSHOT, ScopedReader)
 from cft_person_details import details
-from cft_cairo_renderer import (paint, hit_person, layout_for, visual_options, DEFAULT_OPTIONS,
+from cft_cairo_renderer import (paint, hit_region, layout_for, visual_options, DEFAULT_OPTIONS,
                                 paint_legend, export_file, export_options, validate_export, ASPECT, LEGEND_ASPECT, display_name,
                                 PAPER_PRESETS, PAPER_LABELS, DEFAULT_EXPORT, page_dimensions, export_name_suffix, max_dpi, MAX_SIDE,
                                 MIN_DPI, MAX_DPI, LARGE_IMAGE_PIXELS, custom_unit_scale,
@@ -200,7 +200,9 @@ class ZoomControls:
 
     def _person_at(self, x, y):
         if self.active and 0 <= x < self.view.width and 0 <= y < self.view.height:
-            return hit_person(self.hit_regions, *self.view.to_canvas(x, y))
+            region = hit_region(self.hit_regions, *self.view.to_canvas(x, y))
+            if region:
+                return (region.person_id, region.family_handle)
         return None
 
     def _show_pending_click(self):
@@ -340,6 +342,7 @@ class CFTGramplet(Gramplet):
         self._progress_bars = []
         self._scene = None
         self._pending_record_view = None
+        self._pending_navigation = None  # one-shot (db, person handle, family handle)
         self._open_windows = {}  # window -> (zoom controller, canvas, status label)
         self._refresh_source = None
         self._pending_reason = "host"
@@ -347,31 +350,41 @@ class CFTGramplet(Gramplet):
         self._refresh_revision = 0
         self._empty_message = _("Select a person in Gramps.")
         self.root_combo = Gtk.ComboBoxText()
+        self.root_combo.set_hexpand(True)
+        self.root_combo.set_popup_fixed_width(False)
+        if _PANGO is not None:
+            for cell in self.root_combo.get_cells():
+                cell.set_property("ellipsize", Pango.EllipsizeMode.END)
         self.root_combo.connect("changed", self.root_changed)
-        self.draw_button = Gtk.Button(label=_("Open window"))
+        self.draw_button = self._icon_button(_("Open window"), "window-new")
         self.draw_button.connect("clicked", self.draw_cft)
         self.draw_button.set_sensitive(False)
-        self.save_button = Gtk.Button(label=_("Save As…"))
+        self.save_button = self._fixed_icon_button(_("Save As…"), "save")
         self.save_button.set_sensitive(False)
         self.save_button.connect("clicked", self.save_file)
         self.generation_spin = Gtk.SpinButton.new_with_range(self.MIN_GENERATIONS, self.MAX_GENERATIONS, 1)
         self.generation_spin.set_value(self.generations)
+        self.generation_spin.set_tooltip_text(_("Ancestor generations"))
         self.generation_spin.connect("value-changed", self.generations_changed)
-        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        controls.pack_start(Gtk.Label(label=_("Ancestor generations")), False, False, 0)
+        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
+        generation_label = Gtk.Label(label=_("Generations"))
+        generation_label.set_tooltip_text(_("Ancestor generations"))
+        controls.pack_start(generation_label, False, False, 0)
         controls.pack_start(self.generation_spin, False, False, 0)
-        controls.pack_start(self.draw_button, False, False, 0)
-        extra_controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        settings_button = Gtk.Button(label=_("Settings"))
+        settings_button = self._icon_button(_("Settings"), "preferences-system")
         settings_button.connect("clicked", self.show_visual_settings)
-        legend_button = Gtk.Button(label=_("Legend"))
+        legend_button = self._icon_button(_("Legend"), "view-list")
         legend_button.connect("clicked", self.show_legend)
-        extra_controls.pack_start(settings_button, True, True, 0)
-        extra_controls.pack_start(self.save_button, True, True, 0)
-        extra_controls.pack_start(legend_button, True, True, 0)
-        help_button = Gtk.Button(label=_("Help"))
+        fit_button = self._fixed_icon_button(_("Fit to window"), "fit")
+        fit_button.connect("clicked", lambda *_: self.preview_zoom.reset())
+        help_button = self._fixed_icon_button(_("Help"), "help")
         help_button.connect("clicked", self.show_help)
-        extra_controls.pack_start(help_button, True, True, 0)
+        # Compact controls; the root family selector receives all remaining width.
+        for button in (self.draw_button, settings_button, self.save_button,
+                       legend_button, fit_button, help_button):
+            controls.pack_start(button, False, False, 0)
+        controls.pack_start(self.root_combo, True, True, 0)
+        self._control_rows = controls
         self.preview_status = Gtk.Label(label=_("Select a person in Gramps."))
         self.preview_status.set_no_show_all(True)
         self.preview_status.set_line_wrap(True)
@@ -381,26 +394,36 @@ class CFTGramplet(Gramplet):
         self.preview.set_hexpand(True)
         self.preview.set_vexpand(True)
         self.preview.connect("draw", self.paint_preview)
-        self.preview_zoom = ZoomControls(self.preview, on_person=lambda zoom, pid, x, y: self.show_person(zoom, self._scene, pid, x, y),
+        self.preview_zoom = ZoomControls(self.preview, on_person=lambda zoom, target, x, y: self.show_person(zoom, self._scene, target, x, y),
                                          show_hints=self.visual['show_interaction_hints'],
                                          on_root=self.navigate_glyph)
+        self._preview_fit_binding = self.preview_zoom.fit_button.bind_property(
+            "sensitive", fit_button, "sensitive", GObject.BindingFlags.SYNC_CREATE)
         preview_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         preview_box.pack_start(self.preview_status, False, False, 0)
         self._add_progress_bar(preview_box)
         preview_box.pack_start(self.preview_zoom.toolbar, False, False, 0)
         preview_box.pack_start(self.preview, True, True, 0)
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        panel.pack_start(self.root_combo, False, False, 0)
-        panel.pack_start(controls, False, False, 0)
-        panel.pack_start(extra_controls, False, False, 0)
+        panel.pack_start(self._control_rows, False, False, 0)
         container = self.gui.get_container_widget()
         container.remove(self.gui.textview)
         panel.pack_start(preview_box, True, True, 0)
-        panel.pack_start(self._paper_footer(), False, False, 0)
+        self._preview_footer = self._paper_footer()
+        panel.pack_start(self._preview_footer, False, False, 0)
+        self._undock_extras = None
         container.add_with_viewport(panel)
         self.gui.WIDGET = panel
         panel.connect("destroy", self._destroyed)
         panel.show_all()
+        # Gramps can call show_all() when moving the gramplet. Do not let it
+        # override the visibility of the control row in Undock mode.
+        self._control_rows.set_no_show_all(True)
+        self.preview_zoom.toolbar.set_no_show_all(True)
+        self._preview_footer.set_no_show_all(True)
+        panel.connect("hierarchy-changed", self._sync_docked_controls)
+        panel.connect("map", self._sync_docked_controls)
+        self._sync_docked_controls(panel)
         self._show_preview_status(_("No family tree open."))
         PREFERENCES.subscribe(self)
         self._color_signals = [config.connect(key, self._gramps_colors_changed)
@@ -409,6 +432,185 @@ class CFTGramplet(Gramplet):
         if self._startup is not None:
             self._startup["init"] = perf_counter() - self._startup["start"]
             diagnostic_print(f"[CFT startup {id(self):x}] init={self._startup['init'] * 1000:.3f} ms", flush=True)
+
+    @staticmethod
+    def _icon_button(label, icon_name):
+        """Use native theme icons, falling back to the full label if unavailable."""
+        theme = Gtk.IconTheme.get_default()
+        for name in (icon_name + "-symbolic", icon_name):
+            if theme is not None and theme.has_icon(name):
+                button = Gtk.Button.new_from_icon_name(name, Gtk.IconSize.BUTTON)
+                break
+        else:
+            button = Gtk.Button(label=label)
+        button.set_tooltip_text(label)
+        button.get_accessible().set_name(label)
+        return button
+
+    @staticmethod
+    def _fixed_icon_button(label, symbol):
+        """Use consistent pictograms for Save and Help across GTK themes."""
+        button = Gtk.Button()
+        image = Gtk.DrawingArea()
+        image.set_size_request(16, 16)
+        image.set_halign(Gtk.Align.CENTER)
+        image.set_valign(Gtk.Align.CENTER)
+        image.connect("draw", lambda area, cr: CFTGramplet._draw_fixed_icon(
+            area, cr, button, symbol))
+        button.add(image)
+        button.set_tooltip_text(label)
+        button.get_accessible().set_name(label)
+        return button
+
+    @staticmethod
+    def _draw_fixed_icon(area, cr, button, symbol):
+        """Draw a 16px pictogram in the theme colour."""
+        color = button.get_style_context().get_color(button.get_state_flags())
+        cr.save()
+        cr.translate((area.get_allocated_width() - 16) / 2,
+                     (area.get_allocated_height() - 16) / 2)
+        cr.set_source_rgba(color.red, color.green, color.blue, color.alpha)
+        cr.set_line_width(1.5)
+        cr.set_line_cap(1)  # Cairo LINE_CAP_ROUND
+        cr.set_line_join(1)  # Cairo LINE_JOIN_ROUND
+        if symbol == "save":
+            cr.move_to(2, 1.5)
+            cr.line_to(11, 1.5)
+            cr.line_to(14.5, 5)
+            cr.line_to(14.5, 14.5)
+            cr.line_to(1.5, 14.5)
+            cr.line_to(1.5, 1.5)
+            cr.close_path()
+            cr.stroke()
+            cr.move_to(4.5, 1.5)
+            cr.line_to(4.5, 6)
+            cr.line_to(10.5, 6)
+            cr.line_to(10.5, 1.5)
+            cr.stroke()
+            cr.move_to(4, 14.5)
+            cr.line_to(4, 9.5)
+            cr.line_to(12, 9.5)
+            cr.line_to(12, 14.5)
+            cr.stroke()
+        elif symbol == "fit":
+            # Four outward corners: fit the entire drawing in the viewport.
+            for x, y, dx, dy in ((2, 2, 1, 1), (14, 2, -1, 1),
+                                 (2, 14, 1, -1), (14, 14, -1, -1)):
+                cr.move_to(x + 4 * dx, y)
+                cr.line_to(x, y)
+                cr.line_to(x, y + 4 * dy)
+            cr.stroke()
+            cr.rectangle(5.5, 5.5, 5, 5)
+            cr.stroke()
+        elif symbol == "help":
+            cr.arc(8, 8, 6.5, 0, 6.283185307179586)
+            cr.stroke()
+            cr.move_to(5.8, 5.7)
+            cr.curve_to(5.8, 3.1, 10.4, 3.1, 10.4, 5.7)
+            cr.curve_to(10.4, 7.1, 8, 7.2, 8, 9.3)
+            cr.stroke()
+            cr.arc(8, 11.6, 0.8, 0, 6.283185307179586)
+            cr.fill()
+        cr.restore()
+        return False
+
+    def _sync_docked_controls(self, panel, *_args):
+        """Hide the control row only in the native Gramps Undock window."""
+        if self._disposed:
+            return
+        detached = getattr(self.gui, "detached_window", None)
+        # Confirm actual attachment to the window: Gramps updates the reference
+        # while moving the tab, and the panel can be temporarily unparented.
+        window = getattr(detached, "window", None)
+        undocked = window is not None and panel.get_toplevel() == window
+        self._control_rows.set_visible(not undocked)
+        extras = self._undock_extras
+        if extras is not None and (not undocked or extras[0].get_toplevel() != window):
+            self._remove_undock_extras()
+        if undocked and self._undock_extras is None:
+            self._install_undock_extras(window)
+        integrated = self._undock_extras is not None
+        # The docked row now contains its own fit button. Keep the original
+        # toolbar only as a fallback for an unfamiliar detached window layout.
+        self.preview_zoom.toolbar.set_visible(undocked and not integrated)
+        self._preview_footer.set_visible(not integrated)
+
+    def _install_undock_extras(self, window):
+        """Place the citation in the centre of the native dialog action row."""
+        if not isinstance(window, Gtk.Dialog):
+            return
+        action_area = window.get_action_area()
+        if not isinstance(action_area, Gtk.ButtonBox) or not action_area.get_visible():
+            return
+        help_button = window.get_widget_for_response(Gtk.ResponseType.HELP)
+        close_button = window.get_widget_for_response(Gtk.ResponseType.CLOSE)
+        original_children = action_area.get_children()
+        if (len(original_children) != 2 or help_button not in original_children
+                or close_button not in original_children or help_button == close_button):
+            return  # Do not rearrange an unfamiliar host layout.
+        original_layout = action_area.get_layout()
+        original_secondary = [action_area.get_child_secondary(child)
+                              for child in original_children]
+        titlebar = window.get_titlebar()
+        header = titlebar if isinstance(titlebar, Gtk.HeaderBar) else None
+        group = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        group.set_valign(Gtk.Align.CENTER)
+        group.set_halign(Gtk.Align.CENTER)
+        footer = self._paper_footer()
+        footer.set_margin_bottom(0)
+        footer.set_line_wrap(False)
+        footer.set_valign(Gtk.Align.CENTER)
+        fit = self._fixed_icon_button(_("Fit to window"), "fit")
+        fit.set_valign(Gtk.Align.CENTER)
+        fit.connect("clicked", lambda *_: self.preview_zoom.reset())
+        binding = self.preview_zoom.fit_button.bind_property(
+            "sensitive", fit, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+        if header is None:
+            # Equal-width spacer balances the fit button so the citation
+            # remains centred, independently of the size of that button.
+            spacer = Gtk.Box()
+            size_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+            size_group.add_widget(spacer)
+            size_group.add_widget(fit)
+            group.pack_start(spacer, False, False, 0)
+            group.pack_start(footer, False, False, 0)
+            group.pack_start(fit, False, False, 0)
+        else:
+            group.pack_start(footer, False, False, 0)
+            header.pack_end(fit)
+            fit.show_all()
+            size_group = None
+        # ButtonBox END ignores Gtk.Box expansion and puts all secondary
+        # children by Help. Use EDGE with three non-secondary children:
+        # Help | centred citation group | Close. Keep native response buttons.
+        action_area.pack_start(group, False, False, 0)
+        action_area.set_child_non_homogeneous(group, True)
+        for child in (help_button, group, close_button):
+            action_area.set_child_secondary(child, False)
+        action_area.set_layout(Gtk.ButtonBoxStyle.EDGE)
+        for index, child in enumerate((help_button, group, close_button)):
+            action_area.reorder_child(child, index)
+        group.show_all()
+        self._undock_extras = (action_area, group, fit, binding, original_layout,
+                               original_children, original_secondary, size_group)
+
+    def _remove_undock_extras(self):
+        """Remove our widgets and restore the host's action-row arrangement."""
+        extras, self._undock_extras = self._undock_extras, None
+        if extras is None:
+            return
+        (action_area, group, fit, binding, original_layout,
+         original_children, original_secondary, _size_group) = extras
+        binding.unbind()
+        if fit.get_parent() != group:
+            fit.destroy()
+        group.destroy()
+        if not action_area.in_destruction():
+            action_area.set_layout(original_layout)
+            for index, (child, secondary) in enumerate(zip(original_children, original_secondary)):
+                if child.get_parent() == action_area:
+                    action_area.set_child_secondary(child, secondary)
+                    action_area.reorder_child(child, index)
 
     def _report_startup(self, outcome):
         """Report once per instance, after drawing or destruction (not an empty update)."""
@@ -583,6 +785,7 @@ class CFTGramplet(Gramplet):
         PREFERENCES.change(generations=widget.get_value_as_int())
 
     def root_changed(self, widget):
+        widget.set_tooltip_text(widget.get_active_text())
         self.draw_button.set_sensitive(bool(widget.get_active_id()))
         if not self._building and self._refresh_source is None:
             self._pending_record_view = None
@@ -590,6 +793,7 @@ class CFTGramplet(Gramplet):
 
     def _destroyed(self, *_args):
         self._disposed = True
+        self._remove_undock_extras()
         self._report_startup("destroyed_before_draw")
         PREFERENCES.unsubscribe(self)
         for signal in self._color_signals:
@@ -605,6 +809,7 @@ class CFTGramplet(Gramplet):
         self._menu_fid = None
         self._menu_cache.clear()
         self._pending_record_view = None
+        self._pending_navigation = None
         self.preview_zoom.cancel_interaction()
         for window in list(self._open_windows):
             window.destroy()
@@ -778,8 +983,8 @@ class CFTGramplet(Gramplet):
         window.set_deletable(True)
         window.set_default_size(1100, 720)
         canvas = Gtk.DrawingArea()
-        zoom = ZoomControls(canvas, on_person=lambda controller, pid, x, y:
-                            self.show_person(controller, self._scene, pid, x, y),
+        zoom = ZoomControls(canvas, on_person=lambda controller, target, x, y:
+                            self.show_person(controller, self._scene, target, x, y),
                             show_hints=self.visual['show_interaction_hints'],
                             on_root=self.navigate_glyph)
         def draw(widget, cr):
@@ -798,9 +1003,34 @@ class CFTGramplet(Gramplet):
         status.set_line_wrap(True)
         panel.pack_start(status, False, False, 0)
         self._add_progress_bar(panel)
+        # Keep the shared zoom controller's toolbar hidden; its fit button
+        # supplies the sensitivity state for the footer pictogram.
+        zoom.toolbar.set_no_show_all(True)
+        zoom.toolbar.hide()
         panel.pack_start(zoom.toolbar, False, False, 0)
         panel.pack_start(canvas, True, True, 0)
-        panel.pack_start(self._paper_footer(), False, False, 0)
+
+        # Match the native Undock footer without adding a top control row.
+        footer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        footer_row.set_halign(Gtk.Align.CENTER)
+        footer_row.set_margin_bottom(3)
+        footer = self._paper_footer()
+        footer.set_margin_bottom(0)
+        footer.set_valign(Gtk.Align.CENTER)
+        fit = self._fixed_icon_button(_("Fit to window"), "fit")
+        fit.set_valign(Gtk.Align.CENTER)
+        fit.connect("clicked", lambda *_: zoom.reset())
+        zoom.fit_button.bind_property(
+            "sensitive", fit, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+        # Balance the icon with an equal-width spacer to centre the citation.
+        spacer = Gtk.Box()
+        size_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        size_group.add_widget(spacer)
+        size_group.add_widget(fit)
+        footer_row.pack_start(spacer, False, False, 0)
+        footer_row.pack_start(footer, False, False, 0)
+        footer_row.pack_start(fit, False, False, 0)
+        panel.pack_start(footer_row, False, False, 0)
         window.add(panel)
         self._open_windows[window] = (zoom, canvas, status)
         window.connect("destroy", lambda win: self._open_windows.pop(win, None))
@@ -819,11 +1049,12 @@ class CFTGramplet(Gramplet):
         self._sync_open_windows()
 
     # Contextual details and navigation through the Gramps active person.
-    def show_person(self, zoom, scene, pid, x, y):
+    def show_person(self, zoom, scene, target, x, y):
         """Inspect a glyph without changing the active person or the viewport."""
         if not scene or scene.get('database') is not self.dbstate.db:
             return
         db = self.dbstate.db
+        pid, family_handle = target
         handle = scene.get('person_handles', {}).get(pid)
         if not handle or not db.is_open():
             return
@@ -891,13 +1122,14 @@ class CFTGramplet(Gramplet):
             self.edit_person(db, handle, parent)
         edit.connect('clicked', edit_selected)
         outer.pack_start(edit, False, False, 0)
-        if handle != self.get_active("Person"):
+        if (handle != self.get_active("Person") or
+                (family_handle and family_handle != scene.get('root_family_handle'))):
             button = Gtk.Button(label=_("Set as CFT root"))
             button.set_tooltip_text(_("Show the CFT for this person and select them in Gramps"))
             def activate(*_args):
                 parent = zoom.canvas.get_toplevel()
                 zoom.close_popover()
-                self.navigate_person(db, handle, parent)
+                self.navigate_person(db, handle, parent, family_handle)
             button.connect('clicked', activate)
             outer.pack_start(button, False, False, 0)
         popover.add(outer)
@@ -924,15 +1156,16 @@ class CFTGramplet(Gramplet):
             ErrorDialog("CFT", _("Unable to edit person: {error}").format(error=exc),
                         parent=parent if isinstance(parent, Gtk.Window) else None)
 
-    def navigate_glyph(self, zoom, pid):
+    def navigate_glyph(self, zoom, target):
         """Double-click navigation uses the same eligibility as Set as CFT root."""
         scene = self._scene
         db = self.dbstate.db
         if self._disposed or not scene or scene.get('database') is not db or not db.is_open():
             return
+        pid, family_handle = target
         handle = scene.get('person_handles', {}).get(pid)
         if handle and db.has_person_handle(handle):
-            self.navigate_person(db, handle, zoom.canvas.get_toplevel())
+            self.navigate_person(db, handle, zoom.canvas.get_toplevel(), family_handle)
 
     @staticmethod
     def _can_navigate(db, handle):
@@ -941,10 +1174,14 @@ class CFTGramplet(Gramplet):
         roots, _ = ScopedReader(db).root_families(db.get_person_from_handle(handle))
         return bool(roots)
 
-    def navigate_person(self, db, handle, parent=None):
+    def navigate_person(self, db, handle, parent=None, family_handle=None):
         """Navigate only if a root is available; otherwise preserve the current view."""
         if (self._disposed or db is not self.dbstate.db or not db.is_open()
-                or not db.has_person_handle(handle) or handle == self.get_active("Person")):
+                or not db.has_person_handle(handle)):
+            return
+        same_person = handle == self.get_active("Person")
+        if same_person and (not family_handle or
+                            family_handle == (self._scene or {}).get('root_family_handle')):
             return
         if not self._can_navigate(db, handle):
             WarningDialog("CFT", GLib.markup_escape_text(
@@ -952,7 +1189,11 @@ class CFTGramplet(Gramplet):
                 parent=parent if isinstance(parent, Gtk.Window) else None)
             return
         self._pending_record_view = None
-        self.set_active("Person", handle)
+        self._pending_navigation = (db, handle, family_handle) if family_handle else None
+        if same_person:
+            self._request_refresh("person")
+        else:
+            self.set_active("Person", handle)
 
     # File export, independent of the active viewport.
     def save_file(self, *_args):
@@ -1279,6 +1520,15 @@ class CFTGramplet(Gramplet):
         display_grid = page(_('Display'))
         geometry_grid = page(_('Geometry & dates'))
         annotation_grid = page(_('Annotation'))
+        # Keep geometric controls side-by-side to reduce the dialogue height.
+        general_grid = Gtk.Grid(column_spacing=12, row_spacing=8)
+        arrows_grid = Gtk.Grid(column_spacing=12, row_spacing=8)
+        for group in (general_grid, arrows_grid):
+            group.set_valign(Gtk.Align.START)
+        separator = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        geometry_grid.attach(general_grid, 0, 0, 1, 1)
+        geometry_grid.attach(separator, 1, 0, 1, 1)
+        geometry_grid.attach(arrows_grid, 2, 0, 1, 1)
         annotation_label = Gtk.Label(label=_('Plot annotation (optional)'))
         annotation_label.set_xalign(0)
         annotation_grid.attach(annotation_label, 0, 0, 2, 1)
@@ -1288,12 +1538,15 @@ class CFTGramplet(Gramplet):
         annotation.set_tooltip_text(_('Optional text displayed at the selected anchor point. Use Enter to add a line; long lines wrap automatically. Leave empty to hide.'))
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_min_content_height(220)
+        scroll.set_min_content_height(150)
         scroll.set_min_content_width(420)
         scroll.set_hexpand(True)
         scroll.set_vexpand(True)
         scroll.add(annotation)
         annotation_grid.attach(scroll, 0, 1, 2, 1)
+        annotation_controls = Gtk.Grid(column_spacing=12, row_spacing=6)
+        annotation_controls.set_halign(Gtk.Align.START)
+        annotation_grid.attach(annotation_controls, 0, 2, 2, 1)
         anchor_controls = {}
         for row, (key, label, tip) in enumerate((
                 # xgettext:no-python-format
@@ -1302,7 +1555,7 @@ class CFTGramplet(Gramplet):
                 # xgettext:no-python-format
                 ('annotation_anchor_y', _('Anchor Y (% from bottom)'),
                  _('Preferred vertical position of the top-left corner. Text moves up if needed to fit.'))),
-                start=2):
+                start=0):
             anchor_label = Gtk.Label(label=label)
             anchor_label.set_xalign(0)
             spin = Gtk.SpinButton.new_with_range(0., 100., .5)
@@ -1311,8 +1564,9 @@ class CFTGramplet(Gramplet):
             spin.set_value(self.visual[key])
             anchor_label.set_tooltip_text(tip)
             spin.set_tooltip_text(tip)
-            annotation_grid.attach(anchor_label, 0, row, 1, 1)
-            annotation_grid.attach(spin, 1, row, 1, 1)
+            spin.set_width_chars(5)
+            annotation_controls.attach(anchor_label, 0, row, 1, 1)
+            annotation_controls.attach(spin, 1, row, 1, 1)
             anchor_controls[key] = spin
         size_label = Gtk.Label(label=_('Annotation font size factor'))
         size_label.set_xalign(0)
@@ -1324,8 +1578,9 @@ class CFTGramplet(Gramplet):
                     '1.0 is the reference size. Text wraps without automatic font reduction.'))
         size_label.set_tooltip_text(size_tip)
         annotation_size.set_tooltip_text(size_tip)
-        annotation_grid.attach(size_label, 0, 4, 1, 1)
-        annotation_grid.attach(annotation_size, 1, 4, 1, 1)
+        annotation_size.set_width_chars(5)
+        annotation_controls.attach(size_label, 0, 2, 1, 1)
+        annotation_controls.attach(annotation_size, 1, 2, 1, 1)
         # xgettext:no-python-format
         width_label = Gtk.Label(label=_('Annotation width (% of plot)'))
         width_label.set_xalign(0)
@@ -1337,19 +1592,23 @@ class CFTGramplet(Gramplet):
                      'Text wraps at the selected width or the available space, without changing its font size.'))
         width_label.set_tooltip_text(width_tip)
         annotation_width.set_tooltip_text(width_tip)
-        annotation_grid.attach(width_label, 0, 5, 1, 1)
-        annotation_grid.attach(annotation_width, 1, 5, 1, 1)
+        annotation_width.set_width_chars(5)
+        annotation_controls.attach(width_label, 0, 3, 1, 1)
+        annotation_controls.attach(annotation_width, 1, 3, 1, 1)
         controls = {**anchor_controls, 'annotation_font_factor': annotation_size, 'annotation_width': annotation_width}
         tips = {
             'font_factor': _('Adjust the size of individual names, dates and ages in the on-screen tree. The title and export labels have separate size settings.'),
             'title_font_factor': _('Adjust the automatic CFT title size in the preview and exports, independently of individual labels.'),
             'name_length': (_('Longer words are abbreviated to four characters followed by a dot. '
                             'In generations 0 and 1, full words may be retained when space permits.')),
+            'box_width_factor': _('Adjust the width of individual boxes without changing their height, font size or child symbols. 1.0 is the original width. Each generation is limited separately by its available horizontal space.'),
             'line_factor': _('Adjust the thickness of box outlines, date lines and arrow shafts. 1.0 is the default; known date lines retain a minimum visible thickness.'),
             'arrow_curvature': _('Adjust the curvature of short connecting arrows. 1.0 is the reference curvature. Larger values generally produce more curved connectors.'),
             'long_arrow_curvature': _('Adjust the curvature of arrows outside the normal binary tree template whose horizontal span exceeds four individual destination box widths. 1.0 is the reference curvature.'),
             'long_arrow_offset_x': _('Move the second control point of direct long arrows horizontally, relative to the destination couple width. Positive values move it away from the destination; negative values bring it closer. Zero preserves the automatic horizontal position.'),
+            'long_return_offset_x': _('Move the second control point of long return arrows horizontally, relative to the destination couple width. Positive values move it away from the destination; negative values bring it closer. Zero preserves the automatic horizontal position.'),
             'long_arrow_offset_y': _('Move the second control point of direct long arrows vertically, relative to the generation box height. Positive values raise the curve; negative values lower it. Zero preserves the automatic vertical position.'),
+            'long_return_offset_y': _('Move the second control point of long return arrows vertically, relative to the generation box height. Positive values raise the curve; negative values lower it. Zero preserves the automatic vertical position.'),
             'arrow_return_clearance': (_('Controls the lateral clearance of arrows that curve back to reach the target box. '
                                        'Increase to give the return curve more room. Normal arrows are unchanged.') + ' ' + _('Only long arrows with a return are affected.')),
             'arrow_return_vertical_clearance': (_('Controls the vertical amplitude of arrows that curve back to reach the target box. 1.0 is the reference amplitude. Normal arrows are unchanged.') + ' ' + _('Only long arrows with a return are affected.')),
@@ -1364,26 +1623,46 @@ class CFTGramplet(Gramplet):
             'show_footer': _('Show the source family tree name and the date the visualization was generated.'),
             'show_dates': _('Show the birth and death years inside the individual boxes when available.'),
             'show_ages': _('Show individual ages when the available dates permit their calculation.'),
-            'multiple_marriages': _('Show one tick on the outer edge of the individual box for each previous or subsequent marriage.'),
+            'multiple_marriages': _('Show one tick on the outer edge of the individual box for each other family, following the Gramps family order.'),
+            'use_gramps_colors': _('Use the gender colors from Gramps. '
+                                  'When unchecked, use the CFT colors.'),
             'show_interaction_hints': _('Show the click, zoom and pan hint when hovering over a CFT canvas.'),
         }
-        for index, (key, label, low, high, step, digits) in enumerate((
+        display_rows = general_rows = arrow_rows = 0
+        display_keys = ('font_factor', 'title_font_factor', 'name_length')
+        arrow_keys = ('arrow_curvature', 'long_arrow_curvature',
+                      'long_arrow_offset_x', 'long_arrow_offset_y',
+                      'arrow_return_clearance', 'arrow_return_vertical_clearance',
+                      'long_return_offset_x', 'long_return_offset_y',
+                      'arrowhead_factor')
+        for key, label, low, high, step, digits in (
             ('font_factor', _('Individual labels font size factor'), .5, 2., .1, 1),
             ('title_font_factor', _('Title font size factor'), .5, 2., .1, 1),
             ('name_length', _('Abbreviate words longer than (characters)'), 4, 30, 1, 0),
+            ('box_width_factor', _('Box width factor'), .5, 3., .1, 1),
             ('line_factor', _('Line width factor'), .5, 3., .1, 1),
             ('arrow_curvature', _('Short arrow curvature'), 0., 2.5, .1, 1),
             ('long_arrow_curvature', _('Long arrow curvature'), 0., 2.5, .1, 1),
-            ('long_arrow_offset_x', _('Long arrow offset X'), -1., 1., .1, 1),
-            ('long_arrow_offset_y', _('Long arrow offset Y'), -1., 1., .1, 1),
+            ('long_arrow_offset_x', _('Direct long arrow offset X'), -1., 1., .1, 1),
+            ('long_arrow_offset_y', _('Direct long arrow offset Y'), -1., 1., .1, 1),
             ('arrow_return_clearance', _('Arrow return horizontal clearance'), 0., 2.5, .1, 1),
             ('arrow_return_vertical_clearance', _('Arrow return vertical clearance'), 0., 2.5, .1, 1),
+            ('long_return_offset_x', _('Long return arrow offset X'), -1., 1., .1, 1),
+            ('long_return_offset_y', _('Long return arrow offset Y'), -1., 1., .1, 1),
             ('arrowhead_factor', _('Arrowhead size factor'), .3, 2., .1, 2),
             ('ring_alpha', _('Ring opacity'), 0., 1., .05, 2),
             ('missing_dot_factor', _('Missing date dot size factor'), .25, 2., .05, 2),
             ('max_age', _('Maximum assumed lifespan (years)'), 65, 130, 1, 0),
-        )):
-            grid, row = (display_grid, index) if index < 3 else (geometry_grid, index - 3)
+        ):
+            if key in display_keys:
+                grid, row = display_grid, display_rows
+                display_rows += 1
+            elif key in arrow_keys:
+                grid, row = arrows_grid, arrow_rows
+                arrow_rows += 1
+            else:
+                grid, row = general_grid, general_rows
+                general_rows += 1
             text = Gtk.Label(label=label)
             text.set_xalign(0)
             spin = Gtk.SpinButton.new_with_range(low, high, step)
@@ -1411,8 +1690,8 @@ class CFTGramplet(Gramplet):
                            else str(self.visual['couple_time_span']))
         for widget in (span_label, span):
             widget.set_tooltip_text(tips['couple_time_span'])
-        geometry_grid.attach(span_label, 0, 11, 1, 1)
-        geometry_grid.attach(span, 1, 11, 1, 1)
+        general_grid.attach(span_label, 0, general_rows, 1, 1)
+        general_grid.attach(span, 1, general_rows, 1, 1)
 
         # Native GTK font chooser: select only the family; keep CFT sizes separate.
         font_label = Gtk.Label(label=_('Font family'))
@@ -1519,19 +1798,14 @@ class CFTGramplet(Gramplet):
         grid = display_grid
         for row, (key, label) in enumerate((('show_title', _('Show title')), ('show_footer', _('Show tree name and generation date')),
             ('show_dates', _('Show birth and death dates')), ('show_ages', _('Show ages')),
-            ('multiple_marriages', _('Show previous and subsequent marriages')),
+            ('multiple_marriages', _('Show previous and subsequent families')),
+            ('use_gramps_colors', _('Use Gramps gender colors')),
             ('show_interaction_hints', _('Show interaction hints'))), 4):
             check = Gtk.CheckButton(label=label)
             check.set_active(self.visual[key])
             check.set_tooltip_text(tips[key])
             grid.attach(check, 0, row, 2, 1)
             controls[key] = check
-        check = Gtk.CheckButton(label=_('Use Gramps gender colors'))
-        check.set_active(self.visual['use_gramps_colors'])
-        check.set_tooltip_text(_('Use the gender colors from Gramps. '
-                                 'When unchecked, use the CFT colors.'))
-        geometry_grid.attach(check, 0, 12, 2, 1)
-        controls['use_gramps_colors'] = check
         dlg.show_all()
         try:
             while True:
@@ -1682,6 +1956,7 @@ class CFTGramplet(Gramplet):
         self._cancel_refresh()
         self._diagnostic_db = None
         self._pending_record_view = None
+        self._pending_navigation = None
         self.cft_results.clear()
         self._root_choices.clear()
         self._root_context = None
@@ -1697,6 +1972,9 @@ class CFTGramplet(Gramplet):
         self._show_preview_status(self._empty_message)
 
     def active_changed(self, handle):
+        navigation = self._pending_navigation
+        if navigation is not None and (navigation[0] is not self.dbstate.db or navigation[1] != handle):
+            self._pending_navigation = None
         pending = self._pending_record_view
         if pending is not None and pending['handle'] != handle:
             self._pending_record_view = None
@@ -1801,8 +2079,31 @@ class CFTGramplet(Gramplet):
         finally:
             self._building = previous
 
+    @staticmethod
+    def _navigation_families(couples, families, root_handle):
+        """Resolve displayed complete pairs to family handles without extra DB reads.
+
+        Repeated family records for the same partners are merged by the CFT;
+        choose the same chronological representative as preprocessing,
+        independently of the stored root menu order. The selected root retains its exact handle.
+        Partial pairs keep existing navigation.
+        """
+        by_pair = {}
+        for fh, family in families.items():
+            pair = (family['father'], family['mother'])
+            if all(pair) and pair[0] != pair[1]:
+                by_pair.setdefault(pair, []).append(fh)
+        result = {0: root_handle}
+        for index, row in enumerate(couples[1:], 1):
+            pair = (row.get('id_h'), row.get('id_m'))
+            handles = by_pair.get(pair, ())
+            if handles:
+                result[index] = min(handles, key=lambda fh: (
+                    marriage_date_key(families[fh]['date']), families[fh]['id'], fh))
+        return result
+
     def _build_scene(self, db, person, fid, metrics=None):
-        """Construct only the requested marriage's ancestry and scene."""
+        """Construct only the selected family's ancestry and scene."""
         fh = self._root_choices[fid]
         started = perf_counter() if metrics is not None else None
         try:
@@ -1820,7 +2121,8 @@ class CFTGramplet(Gramplet):
         started = perf_counter() if metrics is not None else None
         try:
             couples, others = self._run_phase("preprocess", compute, people, h, m,
-                                             self.generations + 2, max_age=self.visual['max_age'])
+                                             self.generations + 2, max_age=self.visual['max_age'],
+                                             root_family_handle=fh)
         finally:
             if metrics is not None:
                 metrics.preprocessing_seconds += perf_counter() - started
@@ -1834,6 +2136,8 @@ class CFTGramplet(Gramplet):
         self.cft_results[fid] = {'couples': couples, 'other_marriages': others,
             'visible_generations': visible, 'reference_year': date.today().year,
             'database': db, 'tree_name': db.get_dbname() or '',
+            'root_family_handle': fh,
+            'navigation_families': self._navigation_families(couples, families, fh),
             'person_handles': {pid: people[pid]['handle'] for pid in ids if pid in people}}
 
     def main(self):
@@ -1896,6 +2200,7 @@ class CFTGramplet(Gramplet):
         """Resolve the current Gramps selection into available CFT scenes."""
         selected = self._root_choices.get(self.root_combo.get_active_id())
         previous_context = self._menu_context
+        navigation, self._pending_navigation = self._pending_navigation, None
         self.cft_results = {}
         self._root_choices = {}
         self._root_context = None
@@ -1926,9 +2231,15 @@ class CFTGramplet(Gramplet):
             SNAPSHOTS.select_person(db, person)
             same_db = previous_context is not None and previous_context[0] is db
             retained = same_db and previous_context[1] == handle
+            if navigation is not None and navigation[0] is db and navigation[1] == handle:
+                # Explicit glyph context takes priority over the old menu.
+                # root_selection validates it against the active person's eligible roots.
+                preferred, retained = navigation[2], False
+            else:
+                preferred = selected if same_db else None
             chosen, choices = self._run_phase(
                 "root-discovery", ScopedReader(db, metrics).root_selection,
-                person, selected if same_db else None, retained)
+                person, preferred, retained)
             self._root_context = (db, handle)
             if chosen is not None:
                 fid = next(family['id'] for fh, family, _father, _mother in choices if fh == chosen)

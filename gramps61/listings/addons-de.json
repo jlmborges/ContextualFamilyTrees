@@ -4,9 +4,9 @@
     "i": "CFTGramplet",
     "t": 10,
     "d": "Kontextuelle Stammbäume - aktive Person, Ehepartner und ihre Herkunftsfamilien",
-    "v": "0.9.3",
+    "v": "1.0.0",
     "g": "6.1",
-    "s": 2,
+    "s": 3,
     "z": "CFTGramplet.addon.tgz",
     "h": "https://github.com/jlmborges/ContextualFamilyTrees/blob/main/source/CFTGramplet/Help.md"
   }

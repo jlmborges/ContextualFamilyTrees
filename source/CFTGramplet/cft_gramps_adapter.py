@@ -94,7 +94,7 @@ def trace_phase(tag, operation, *args, **kwargs):
 from gramps.gen.lib import Date, EventType, EventRoleType, Person, FamilyRelType, ChildRefType
 from gramps.gen.utils.db import get_birth_or_fallback, get_death_or_fallback
 from gramps.gen.display.name import displayer
-from cft_preprocessing import CFTDate, marriage_date_key
+from cft_preprocessing import CFTDate, marriage_date_key, merge_family_order
 
 
 def normalized_date(d):
@@ -391,6 +391,7 @@ class ScopedReader:
         self.families = {}
         self.family_data = {}
         self.links = {}
+        self.child_orders = {}
         self.parents = {}
         self.warnings = []
         self.warning_owners = []
@@ -478,6 +479,20 @@ class ScopedReader:
             self.links[handle] = links
         return self.links[handle]
 
+    def biological_child_order(self, handle):
+        """Return source child order for each biological parent pair in a family."""
+        if handle not in self.child_orders:
+            orders = {}
+            # biological_links iterates the original Gramps child reference list.
+            for child, pairs in self.biological_links(handle).items():
+                child_id = self.person_id(child)
+                for father, mother in dict.fromkeys(pairs):
+                    pair = (self.person_id(father), self.person_id(mother))
+                    if child_id:
+                        orders.setdefault(pair, []).append(child_id)
+            self.child_orders[handle] = {pair: tuple(ids) for pair, ids in orders.items()}
+        return self.child_orders[handle]
+
     def biological_parents(self, handle):
         if handle not in self.parents:
             person = self.person(handle)
@@ -509,6 +524,12 @@ class ScopedReader:
         birth, birth_date, birth_fallback = vital_event(db, person)
         death, death_date, death_fallback = vital_event(db, person, death=True)
         parents, biological = self.biological_parents(handle)
+        # Retain the source of the selected biological parent pair, including
+        # partial pairs, without changing the existing parentage selection.
+        parent_family = next((fh for fh in dict.fromkeys([
+            person.get_main_parents_family_handle(),
+            *person.get_parent_family_handle_list()])
+            if any(parents) and parents in self.biological_links(fh).get(handle, ())), None)
         parents = tuple(self.person_id(h) for h in parents)
         biological_pairs = tuple((self.person_id(f), self.person_id(m))
                                  for f, m in biological)
@@ -517,7 +538,8 @@ class ScopedReader:
            'birth_fallback': birth.handle if birth_fallback else None, 'death_fallback': death.handle if death_fallback else None,
            'father': parents[0], 'mother': parents[1],
            'biological_parent_pairs': biological_pairs,
-           'has_biological_descendants': self.has_biological_descendants(person), 'marriages': []}
+           'has_biological_descendants': self.has_biological_descendants(person),
+           'parent_family_handle': parent_family, 'families': [], 'marriages': []}
         # Read name components separately from the user's display format.
         primary = person.get_primary_name()
         p['name_parts'] = (primary.get_first_name(), primary.get_surname(),
@@ -525,11 +547,17 @@ class ScopedReader:
                                   surname.get_connector())
                                  for surname in primary.get_surname_list()),
                            ' '.join((primary.get_call_name() or '').split()))
-        for fh in person.get_family_handle_list():
+        # Keep the recorded family order, independently of event dates.
+        # The separate marriage records retain the merged partner information
+        # used for temporal geometry and the legacy chronological summary.
+        for fh in dict.fromkeys(person.get_family_handle_list()):
             f = self.family_record(fh)
             if not f:
                 continue
             partner = f['mother'] if f['father'] == pid else f['father'] if f['mother'] == pid else ''
+            if pid in (f['father'], f['mother']):
+                p['families'].append({'handle': fh, **f,
+                                      'child_order_by_parents': self.biological_child_order(fh)})
             if partner:
                 m = {'spouse': partner, 'date': f['date'], 'split': f['split'], 'status': f['status']}
                 existing = next((x for x in p['marriages'] if x['spouse'] == partner), None)
@@ -570,20 +598,8 @@ class ScopedReader:
                     return [fh], active.get_gramps_id()
         return [], None
 
-    def _root_choice_key(self, fh):
-        record = self.family_record(fh)
-        # Tie-break independently of which partner was selected in Gramps.
-        return marriage_date_key(record['date']), record['id'], fh
-
     def root_selection(self, active, preferred_handle=None, retain=False):
-        """Choose a root and list the complete unions of BOTH its partners.
-
-        The initial root is still the active person's first chronological
-        eligible union (or parental family). A previously chosen root may
-        be retained while the same active person remains selected, even if
-        that person is not a member of the new root couple. The controller
-        authorizes this only for choices from its own current database/menu.
-        """
+        """Choose an eligible complete family and merge both partners' stored orders."""
         roots, _focus_id = self.root_families(active)
         if not roots:
             return None, []
@@ -591,13 +607,15 @@ class ScopedReader:
                 and self.complete_root_family(preferred_handle) is not None)):
             selected = preferred_handle
         else:
-            selected = min(roots, key=self._root_choice_key)
+            selected = roots[0]
         family = self.complete_root_family(selected)
         if family is None:
             return None, []
         partners = (family.get_father_handle(), family.get_mother_handle())
-        handles = dict.fromkeys([selected, *(fh for h in partners
-                                for fh in self.person(h).get_family_handle_list())])
+        ordered_partners = partners[::-1] if active.handle == partners[1] else partners
+        handles = merge_family_order(*(self.person(h).get_family_handle_list() for h in ordered_partners))
+        if selected not in handles:
+            handles.append(selected)
         choices = []
         for fh in handles:
             family = self.complete_root_family(fh)
@@ -608,7 +626,7 @@ class ScopedReader:
             father = self.person(family.get_father_handle())
             mother = self.person(family.get_mother_handle())
             choices.append((fh, record, displayer.display(father), displayer.display(mother)))
-        return selected, sorted(choices, key=lambda item: self._root_choice_key(item[0]))
+        return selected, choices
 
     def root_choices(self, active):
         """List complete unions of the initial root couple without reading ancestry."""
@@ -673,7 +691,7 @@ class ScopedReader:
                 for handle in handles:
                     (f, m), _ = self.biological_parents(handle)
                     queue.append((f, m, remaining - 1))
-        # Stable ordering for equal or missing child birth dates.
+        # Deterministic snapshot iteration; child order is supplied separately.
         people = {}
         people_depth = {}
         family_depth = dict.fromkeys(roots, 1)

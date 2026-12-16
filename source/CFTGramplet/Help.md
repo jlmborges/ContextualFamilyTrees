@@ -14,9 +14,9 @@ The Contextual Family Tree (CFT) is a family tree visualization design introduce
 Unlike conventional ancestor charts, the CFT supports the visual analysis of:
 
 - Individual longevity and lifespan comparison between partners
-- Family size and birth order
+- Family size and recorded child order
 - Infant and childhood mortality
-- Marriage, divorce and multiple marriages
+- Marriage, divorce and multiple families
 - Pedigree collapse
 - Missing genealogical information
 
@@ -34,11 +34,11 @@ The visualization can also help identify inconsistencies in genealogical data.
 
 ## Exploring the tree
 
-- Use the mouse wheel or the +/− buttons to zoom. Drag the tree to pan and use **Fit to window** to restore the full view.
+- Use the mouse wheel to zoom. Drag the tree to pan and use **Fit to window** to restore the full view. In the independent window, the Fit to window icon is next to the citation in the footer.
 - Single-click an individual or a child symbol to view their details. The details panel provides the following options:
   - **Edit person:** opens the Gramps person editor in a separate window. The CFT is automatically updated after changes are saved in the editor.
   - **Set as CFT root:** displays the selected person's CFT.
-- Double-click an individual to display their CFT. If this is not possible, a warning is displayed without changing the current CFT.
+- Double-click an individual to display their CFT, retaining the displayed family when the individual is shown in a complete couple. If this is not possible, a warning is displayed without changing the current CFT.
 - Use the Gramps navigation history to return to a previously selected person.
 
 ## Settings
@@ -51,17 +51,18 @@ Hover over each setting for a brief explanation.
 
 ![Settings: Geometry & dates tab](media/SettingsGeometry.png)
 
-*In this example, long arrow curvature is 1.2 and both return clearances are zero. The default for each of these three settings is 1.0.*
-
 Some settings are particularly useful:
 
 - **Font family:** uses the Gramps interface font by default. Uncheck **Gramps default** and click the font name to search for and select another installed font. The selected font is used in the CFT, legend and exports.
-- **Use Gramps gender colors** applies the active Gramps palette to person boxes, child symbols and rings. The CFT palette uses pale yellow for **Other** and white for **Unknown**. Both appear separately in the legend. A dashed white box has a separate meaning: insufficient dates to draw the lifespan.
+- **Use Gramps gender colors** (Display) applies the active Gramps palette to person boxes, child symbols and rings. The CFT palette uses pale yellow for **Other** and white for **Unknown**. Both appear separately in the legend. A dashed white box has a separate meaning: insufficient dates to draw the lifespan.
 - **Restore defaults** resets the visual settings, including the annotation text. **Show interaction hints** keeps its current checkbox state. Select **OK** to save the settings across views or **Cancel** to discard the changes.
 - **Call Name** in the primary Gramps name takes the place of the given names in person labels and the tree title. A compound Call Name is kept together and may be abbreviated to fit a box. If the field is empty, the CFT uses the recorded given names. The same preference applies to the highlighted child when the parental couple forms the root.
+- **Abbreviate words longer than (characters)** (4–30, default 25): limits the length at which words are abbreviated to four characters and a dot. In generations 0 and 1, complete words may be retained when they fit. Text that does not fit is truncated with an ellipsis.
+- **Box width factor** (0.5–3.0, default 1.0): narrows or widens individual boxes without changing their height, font size or child symbols. Expansion is limited independently for each generation by its available horizontal space and reduced where enlarged boxes would otherwise overlap boxes in adjacent or other generations.
 - **Short arrow curvature / Long arrow curvature** (0–2.5, default 1.0). A link from a parent couple in its usual left or right position always uses short curvature. A displaced link uses long curvature only when its horizontal span exceeds four individual box widths at the destination. Other links, including shorter links within one displayed generation, use short curvature.
-- **Long arrow offset X / Long arrow offset Y** (−1 to +1, default 0). These move the second control point of a **direct long arrow**, after its automatic route has been chosen. Positive X moves the point away from the destination box on the arrival side. One X unit is the width of the destination couple. Positive Y raises the point, and one Y unit is the generation box height. Negative values move it in the opposite direction. These adjustments change the final bend and can bring it across a label. Set both offsets to zero to recover the automatic route.
+- **Direct long arrow offset X / Direct long arrow offset Y** (−1 to +1, default 0). These move the second control point of a **direct long arrow**, after its automatic route has been chosen. Positive X moves the point away from the destination box on the arrival side. One X unit is the width of the destination couple. Positive Y raises the point, and one Y unit is the generation box height. Negative values move it in the opposite direction. These adjustments change the final bend and can bring it across a label. Set both offsets to zero to recover the automatic route.
 - **Arrow return horizontal clearance / Arrow return vertical clearance** (0–2.5, default 1.0). On a **long arrow that curves back** to enter the destination box, these factors scale the horizontal and vertical reach of the final bend independently. A value of 1 keeps the reference reach. With both factors at zero, the arrowhead follows the direction of the curve as it reaches the box.
+- **Long return arrow offset X / Long return arrow offset Y** (−1 to +1, default 0). Independently move the second control point of long return arrows after applying the return clearances. Positive X extends the arrival handle outwards (one unit is the destination couple width); positive Y raises it (one unit is the generation box height). Negative values move it in the opposite direction. The direct offsets do not affect return arrows. Zero restores the automatic position. Manual adjustments can introduce label crossings.
 - **Years per generation box:** controls the time scale of the visualization. Increasing this value reduces the height of lifespan boxes.
 - **Maximum assumed lifespan (years):** defines the age beyond which a person without a recorded death is presumed deceased. The default is 95 years.
 - **Annotation:** allows you to add custom text to the visualization and control its position, width and font size. Anchor Y increases from bottom to top. The annotation is a global setting and is not associated with a specific family tree or individual.
@@ -80,7 +81,8 @@ Open **Legend** to interpret the symbols. Use the wheel or the +/− buttons to 
 - Dashed boxes indicate missing lifespan information.
 - Dots indicate missing birth or death dates.
 - Rings represent marriages, and crossed rings represent divorces. The lines below the rings indicate the corresponding dates, when known.
-- Marks on the sides of individual boxes indicate additional marriages.
+- Marks on the sides of individual boxes indicate other families, including those without an identified partner. They follow the family order defined in Gramps, independently of marriage dates.
+- Child symbols follow the recorded child order in Gramps, independently of birth dates.
 - Child symbols provide information about offspring, partners and descendants, as well as infant and childhood mortality.
 - Reduced-height bars indicate recorded deaths in infancy (under 5 years) or during childhood (5–17 years).
 - A small grey triangle pointing upwards, above an individual in the top generation, indicates that at least one biological parent is recorded in the database but is beyond the displayed generations.
