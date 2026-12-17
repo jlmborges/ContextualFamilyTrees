@@ -7,6 +7,10 @@
 
 ![Gramplet CFT](media/screenshot.png)
 
+## Tutorial em vídeo
+
+[CFT Gramplet – Tutorial em vídeo](https://www.youtube.com/watch?v=nnMIPf5L510)
+
 ## Sobre a visualização
 
 A Contextual Family Tree (CFT) é uma representação visual de árvores genealógicas apresentada num artigo científico publicado na revista *Information Visualization* (Borges, 2019). Fornece informação adicional sobre o contexto familiar de cada antepassado.
