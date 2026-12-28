@@ -75,6 +75,10 @@ A Contextual Family Tree (CFT) represents a root couple and their ancestors in t
 
 By default, the CFT displays a family at the root. When the selected individual has no recorded partner, their eligible parental couple is displayed at the root, with the selected individual highlighted among their children.
 
+![Elizabeth Smith highlighted among her siblings](media/RootWithoutPartner.png)
+
+*This option is available only for individuals without a recorded partner. Elizabeth Smith is highlighted among her siblings. With her parents as the root couple, the tree shows one more generation of her ancestors than the individual root view at the same generation setting.*
+
 In **Settings → Display**, select **Enable single-person roots**. The details panel then replaces **Set as CFT root** with the following options:
 
 - **Set as family root:** select a family from the drop-down list to display its children. This option is available when the individual has formed at least one family, including a single-parent family.
