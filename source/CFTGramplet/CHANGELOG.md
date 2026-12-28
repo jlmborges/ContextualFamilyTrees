@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.1.0 - Stable
+
+### Families and ancestry
+
+- Select **Enable single-person roots** under **Settings → Display** to choose between **Set as family root** and **Set as individual root** in the details panel. The option is off by default.
+- Display any individual at the centre of the root, using the full width for their ancestry. The family menu is disabled and no children are shown in this mode.
+- Display a single-parent family with its children in the order recorded for that family. Use the family menu to switch families.
+- Include families without a recorded partner in the side markers. At an individual root, the markers represent all families formed by that person.
+- Stop retaining a previously selected family after an edit removes the active person from that family.
+
+### Parent–child relationships
+
+- Show all recorded children. Use diagonal hatching and dashed arrows when at least one identified parent's relationship is anything other than Birth, including Unknown.
+- Select the first eligible parental family in Gramps order, optionally giving priority to biological relationships (the default) or non-biological relationships. Apply the choice across all generations.
+- Exclude a family from ancestry selection if every identified parent's relationship is Sponsored or None. Keep the child visible when that family is displayed.
+
+### Display and navigation
+
+- Show both limits of birth and death year ranges, abbreviating the second year when space is limited and both years fall in the same century.
+- List the recorded relationship to each displayed parent and all families formed by the selected person, including partners, family relationship types and marriage details when available.
+- Highlight all occurrences of the selected person, including child symbols, while the details panel is open. Press Esc or drag the diagram to close the panel.
+- Pan an enlarged tree or legend with the arrow keys when it has keyboard focus.
+- Reset only numeric visual settings with **Restore defaults**. Preserve checkboxes, font family, parental family order, annotation text and the time-scale mode.
+- Update the English and Portuguese guides with illustrated examples of family and individual roots.
+
+---
+
 ## 1.0.0 (2026-12-16) - First stable release
 
 - Improved arrow routing and additional arrow customization options.

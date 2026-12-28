@@ -1,4 +1,4 @@
-# Translation for the 1.0.0 Contextual Family Trees gramplet addon for Gramps.
+# Translation for the 1.1.0 Contextual Family Trees gramplet addon for Gramps.
 # Copyright (C) 2026 José Luís Cabral de Moura Borges
 # This file is distributed under the same license as the Contextual Family Trees package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
@@ -8,7 +8,7 @@
 # Catalog synchronized and validated with ChatGPT (OpenAI), 2026-12-03; existing translations retained.
 msgid ""
 msgstr ""
-"Project-Id-Version: Contextual Family Trees 1.0.0\n"
+"Project-Id-Version: Contextual Family Trees 1.1.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-11 09:30+0000\n"
 "PO-Revision-Date: 2026-12-11 09:30+0000\n"
@@ -20,17 +20,17 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 
-#: CFTGramplet.gpr.py:32 CFTGramplet.gpr.py:43 CFTGramplet.py:1628
+#: CFTGramplet.gpr.py:31 CFTGramplet.gpr.py:42 CFTGramplet.py:1913
 msgid "Contextual Family Trees"
 msgstr "Árvores genealógicas contextuais"
 
-#: CFTGramplet.gpr.py:33
+#: CFTGramplet.gpr.py:32
 msgid "Contextual Family Trees - active person, spouses and their parental families"
 msgstr ""
 "Árvores genealógicas contextuais — indivíduo ativo, cônjuges e respetivas "
 "famílias de origem"
 
-#: CFTGramplet.py:103
+#: CFTGramplet.py:103 CFTGramplet.py:378 CFTGramplet.py:563 CFTGramplet.py:1030
 msgid "Fit to window"
 msgstr "Ajustar à janela"
 
@@ -53,217 +53,220 @@ msgstr ""
 "Clique: detalhes; duplo clique: mudar a raiz; roda do rato: zoom; arrastar: "
 "deslocar."
 
-#: CFTGramplet.py:351
+#: CFTGramplet.py:359
 msgid "Open window"
 msgstr "Abrir janela"
 
-#: CFTGramplet.py:354
+#: CFTGramplet.py:362
 msgid "Save As…"
 msgstr "Gravar como…"
 
-#: CFTGramplet.py:361 CFTGramplet.py:1650
+#: CFTGramplet.py:367 CFTGramplet.py:371 CFTGramplet.py:1935
 msgid "Ancestor generations"
 msgstr "Gerações de antepassados"
 
-#: CFTGramplet.py:365
+#: CFTGramplet.py:374
 msgid "Settings"
 msgstr "Definições"
 
-#: CFTGramplet.py:367
+#: CFTGramplet.py:376
 msgid "Legend"
 msgstr "Legenda"
 
-#: CFTGramplet.py:372
+#: CFTGramplet.py:380
 msgid "Help"
 msgstr "Ajuda"
 
-#: CFTGramplet.py:404 CFTGramplet.py:1691 CFTGramplet.py:1913
+#: CFTGramplet.py:427 CFTGramplet.py:1977 CFTGramplet.py:2239
 msgid "No family tree open."
 msgstr "Não está aberta nenhuma árvore genealógica."
 
-#: CFTGramplet.py:442
+#: CFTGramplet.py:644
 #, python-brace-format
 msgid "CFT design: {link} — {journal}"
 msgstr "Conceção da CFT: {link} — {journal}"
 
-#: CFTGramplet.py:453
+#: CFTGramplet.py:655
 msgid "A contextual family tree visualization design (DOI)"
 msgstr "Conceção de uma visualização de árvores genealógicas contextuais (DOI)"
 
-#: CFTGramplet.py:637 CFTGramplet.py:729
+#: CFTGramplet.py:852 CFTGramplet.py:944
 #, python-brace-format
 msgid "CFT drawing failed: {error}"
 msgstr "Não foi possível desenhar a CFT: {error}"
 
-#: CFTGramplet.py:669 CFTGramplet.py:1936
+#: CFTGramplet.py:884 CFTGramplet.py:2268
 #, python-brace-format
 msgid "Preparing {cft_id}…"
 msgstr "A preparar {cft_id}…"
 
-#: CFTGramplet.py:761
+#: CFTGramplet.py:976
 #, python-brace-format
 msgid "Contextual Family Tree — {cft_id}"
 msgstr "Árvore genealógica contextual — {cft_id}"
 
-#: CFTGramplet.py:761 CFTGramplet.py:774
+#: CFTGramplet.py:976 CFTGramplet.py:989
 msgid "Contextual Family Tree"
 msgstr "Árvore genealógica contextual"
 
-#: CFTGramplet.py:834
+#: CFTGramplet.py:1075
 #, python-brace-format
 msgid "Unable to read person details: {error}"
 msgstr "Não foi possível obter os dados do indivíduo: {error}"
 
-#: CFTGramplet.py:867
+#: CFTGramplet.py:1108
 msgid "Birth"
 msgstr "Nascimento"
 
-#: CFTGramplet.py:869
-msgid "Marriage"
-msgstr "Casamento"
+#: CFTGramplet.py:1110
+msgid "Family – {relationship}"
+msgstr "Família – {relationship}"
 
-#: CFTGramplet.py:872
+#: CFTGramplet.py:1113
 msgid "Death"
 msgstr "Óbito"
 
-#: CFTGramplet.py:874
+#: CFTGramplet.py:1115
 msgid "No life events recorded."
 msgstr "Sem eventos registados."
 
-#: CFTGramplet.py:885
+#: CFTGramplet.py:1126
 msgid "Edit person"
 msgstr "Editar indivíduo"
 
-#: CFTGramplet.py:886
+#: CFTGramplet.py:1127
 msgid "Open the Gramps person editor without changing the CFT root"
 msgstr "Abrir o editor de indivíduos do Gramps sem mudar a raiz da CFT"
 
-#: CFTGramplet.py:895
-msgid "Set as CFT root"
-msgstr "Definir como raiz da CFT"
+#: CFTGramplet.py:1137
+msgid "Set as individual root"
+msgstr "Definir como raiz individual"
 
-#: CFTGramplet.py:896
+msgid "Set as family root"
+msgstr "Definir como raiz familiar"
+
+#: CFTGramplet.py:1138
 msgid "Show the CFT for this person and select them in Gramps"
 msgstr "Mostrar a CFT deste indivíduo e selecioná-lo no Gramps"
 
-#: CFTGramplet.py:924
+#: CFTGramplet.py:1166
 #, python-brace-format
 msgid "Unable to edit person: {error}"
 msgstr "Não foi possível editar o indivíduo: {error}"
 
-#: CFTGramplet.py:1003
+#: CFTGramplet.py:1253
 #, python-brace-format
 msgid "Save CFT as {file_type}"
 msgstr "Gravar a CFT como {file_type}"
 
-#: CFTGramplet.py:1005 CFTGramplet.py:1054 CFTGramplet.py:1260
+#: CFTGramplet.py:1255 CFTGramplet.py:1304 CFTGramplet.py:1510
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: CFTGramplet.py:1006
+#: CFTGramplet.py:1256
 msgid "Save"
 msgstr "Gravar"
 
-#: CFTGramplet.py:1012
+#: CFTGramplet.py:1262
 #, python-brace-format
 msgid "{file_type} files ({patterns})"
 msgstr "Ficheiros {file_type} ({patterns})"
 
-#: CFTGramplet.py:1029
+#: CFTGramplet.py:1279
 #, python-brace-format
 msgid "Use a filename ending in {extensions}"
 msgstr "Utilize um nome de ficheiro com a extensão {extensions}"
 
-#: CFTGramplet.py:1035
+#: CFTGramplet.py:1285
 #, python-brace-format
 msgid "{file_type} export failed: {error}"
 msgstr "Falha na exportação para {file_type}: {error}"
 
-#: CFTGramplet.py:1052
+#: CFTGramplet.py:1302
 msgid "CFT — Export options"
 msgstr "CFT — Opções de exportação"
 
-#: CFTGramplet.py:1053 CFTGramplet.py:1258
+#: CFTGramplet.py:1303 CFTGramplet.py:1508
 msgid "Restore defaults"
 msgstr "Repor valores predefinidos"
 
-#: CFTGramplet.py:1055
+#: CFTGramplet.py:1305
 msgid "Continue"
 msgstr "Continuar"
 
-#: CFTGramplet.py:1074
+#: CFTGramplet.py:1324
 msgid "PNG image"
 msgstr "Imagem PNG"
 
-#: CFTGramplet.py:1074
+#: CFTGramplet.py:1324
 msgid "PDF (vector)"
 msgstr "PDF (vetorial)"
 
-#: CFTGramplet.py:1074
+#: CFTGramplet.py:1324
 msgid "JPEG image"
 msgstr "Imagem JPEG"
 
-#: CFTGramplet.py:1075
+#: CFTGramplet.py:1325
 msgid "Paper (print)"
 msgstr "Papel (impressão)"
 
-#: CFTGramplet.py:1075
+#: CFTGramplet.py:1325
 msgid "Screen (16:9)"
 msgstr "Ecrã (16:9)"
 
-#: CFTGramplet.py:1075
+#: CFTGramplet.py:1325
 msgid "Custom"
 msgstr "Personalizado"
 
-#: CFTGramplet.py:1077
+#: CFTGramplet.py:1327
 msgid "Millimeters (mm)"
 msgstr "Milímetros (mm)"
 
-#: CFTGramplet.py:1077
+#: CFTGramplet.py:1327
 msgid "Pixels (px)"
 msgstr "Pixéis (px)"
 
-#: CFTGramplet.py:1086
+#: CFTGramplet.py:1336
 msgid "File name"
 msgstr "Nome do ficheiro"
 
-#: CFTGramplet.py:1086
+#: CFTGramplet.py:1336
 msgid "File format"
 msgstr "Formato do ficheiro"
 
-#: CFTGramplet.py:1087
+#: CFTGramplet.py:1337
 msgid "Export for"
 msgstr "Exportar para"
 
-#: CFTGramplet.py:1087
+#: CFTGramplet.py:1337
 msgid "Paper size"
 msgstr "Tamanho do papel"
 
-#: CFTGramplet.py:1088
+#: CFTGramplet.py:1338
 msgid "Units"
 msgstr "Unidades"
 
-#: CFTGramplet.py:1088
+#: CFTGramplet.py:1338
 msgid "Width"
 msgstr "Largura"
 
-#: CFTGramplet.py:1088
+#: CFTGramplet.py:1338
 msgid "Height"
 msgstr "Altura"
 
-#: CFTGramplet.py:1089
+#: CFTGramplet.py:1339
 msgid "Resolution (DPI)"
 msgstr "Resolução (DPI)"
 
-#: CFTGramplet.py:1089
+#: CFTGramplet.py:1339
 msgid "JPEG quality"
 msgstr "Qualidade JPEG"
 
-#: CFTGramplet.py:1090
+#: CFTGramplet.py:1340
 msgid "Export font size factor"
 msgstr "Fator de escala da letra na exportação"
 
-#: CFTGramplet.py:1101
+#: CFTGramplet.py:1351
 msgid ""
 "Export settings do not change the Gramplet preview. Colors are shared with "
 "Settings."
@@ -271,18 +274,18 @@ msgstr ""
 "As definições de exportação não alteram a pré-visualização do gramplet. As "
 "cores são as mesmas das definições visuais."
 
-#: CFTGramplet.py:1115
+#: CFTGramplet.py:1365
 msgid "Enter whole numbers for pixels, DPI and JPEG quality."
 msgstr ""
 "Introduza números inteiros para os pixéis, a resolução (DPI) e a qualidade "
 "JPEG."
 
-#: CFTGramplet.py:1144
+#: CFTGramplet.py:1394
 #, python-brace-format
 msgid "Vector PDF | {width:.1f} × {height:.1f} mm"
 msgstr "PDF vetorial | {width:.1f} × {height:.1f} mm"
 
-#: CFTGramplet.py:1146
+#: CFTGramplet.py:1396
 msgid ""
 "\n"
 "Page size uses 96 px/in; vector output has no fixed resolution."
@@ -291,7 +294,7 @@ msgstr ""
 "O tamanho da página é calculado a 96 px/pol.; o formato vetorial não tem "
 "resolução fixa."
 
-#: CFTGramplet.py:1148
+#: CFTGramplet.py:1398
 msgid ""
 "\n"
 "Vector output has no fixed resolution."
@@ -299,12 +302,12 @@ msgstr ""
 "\n"
 "O formato vetorial não tem resolução fixa."
 
-#: CFTGramplet.py:1151
+#: CFTGramplet.py:1401
 #, python-brace-format
 msgid "Output: {width:,} × {height:,} px ({megapixels:.1f} MP)"
 msgstr "Imagem: {width:,} × {height:,} px ({megapixels:.1f} MP)"
 
-#: CFTGramplet.py:1155
+#: CFTGramplet.py:1405
 #, python-brace-format
 msgid ""
 " | {dpi} DPI\n"
@@ -313,7 +316,7 @@ msgstr ""
 " | {dpi} DPI\n"
 "Impressão: {width:g} × {height:g} mm | DPI máx.: {max_dpi}"
 
-#: CFTGramplet.py:1157
+#: CFTGramplet.py:1407
 msgid ""
 "\n"
 "Exact pixel dimensions; DPI does not affect the image."
@@ -321,57 +324,57 @@ msgstr ""
 "\n"
 "Dimensões exatas em pixéis; a resolução (DPI) não afeta a imagem."
 
-#: CFTGramplet.py:1196
+#: CFTGramplet.py:1446
 #, python-brace-format
 msgid "Width ({units})"
 msgstr "Largura ({units})"
 
-#: CFTGramplet.py:1197
+#: CFTGramplet.py:1447
 #, python-brace-format
 msgid "Height ({units})"
 msgstr "Altura ({units})"
 
-#: CFTGramplet.py:1242
+#: CFTGramplet.py:1492
 msgid "Enter a valid file name, without a folder path."
 msgstr "Introduza um nome de ficheiro válido, sem o caminho da pasta."
 
-#: CFTGramplet.py:1257
+#: CFTGramplet.py:1507
 msgid "CFT — Visual settings"
 msgstr "CFT — Definições visuais"
 
-#: CFTGramplet.py:1259
-msgid "Restore visual defaults except interaction hints. Select OK to apply."
-msgstr "Repor as definições visuais predefinidas, exceto as dicas de interação. Selecione Aceitar para aplicar."
+#: CFTGramplet.py:1509
+msgid "Restore numeric visual defaults only. Select OK to apply."
+msgstr "Repor apenas os valores numéricos predefinidos das definições visuais. Selecione Aceitar para aplicar."
 
-#: CFTGramplet.py:1260
+#: CFTGramplet.py:1510
 msgid "Close without applying changes."
 msgstr "Fechar sem aplicar as alterações."
 
-#: CFTGramplet.py:1261
+#: CFTGramplet.py:1511
 msgid "OK"
 msgstr "Aceitar"
 
-#: CFTGramplet.py:1261
+#: CFTGramplet.py:1511
 msgid "Apply and save these settings for all CFT views."
 msgstr "Aplicar e gravar estas definições para todas as vistas da CFT."
 
-#: CFTGramplet.py:1279
+#: CFTGramplet.py:1529
 msgid "Display"
 msgstr "Apresentação"
 
-#: CFTGramplet.py:1280
+#: CFTGramplet.py:1530
 msgid "Geometry & dates"
 msgstr "Geometria e datas"
 
-#: CFTGramplet.py:1281
+#: CFTGramplet.py:1531
 msgid "Annotation"
 msgstr "Anotação"
 
-#: CFTGramplet.py:1282
+#: CFTGramplet.py:1541
 msgid "Plot annotation (optional)"
 msgstr "Anotação do gráfico (opcional)"
 
-#: CFTGramplet.py:1288
+#: CFTGramplet.py:1547
 msgid ""
 "Optional text displayed at the selected anchor point. Use Enter to add a "
 "line; long lines wrap automatically. Leave empty to hide."
@@ -380,12 +383,12 @@ msgstr ""
 " para inserir uma nova linha; as linhas longas são divididas "
 "automaticamente. Deixe o campo vazio para não mostrar a anotação."
 
-#: CFTGramplet.py:1300
+#: CFTGramplet.py:1562
 #, no-python-format
 msgid "Anchor X (% from left)"
 msgstr "Posição X (% a partir da esquerda)"
 
-#: CFTGramplet.py:1301
+#: CFTGramplet.py:1563
 msgid ""
 "Preferred horizontal position of the top-left corner; adjusted if needed to "
 "fit the plot."
@@ -393,12 +396,12 @@ msgstr ""
 "Posição horizontal pretendida do canto superior esquerdo do texto, ajustada "
 "se necessário para caber no gráfico."
 
-#: CFTGramplet.py:1303
+#: CFTGramplet.py:1565
 #, no-python-format
 msgid "Anchor Y (% from bottom)"
 msgstr "Posição Y (% a partir da base)"
 
-#: CFTGramplet.py:1304
+#: CFTGramplet.py:1566
 msgid ""
 "Preferred vertical position of the top-left corner. Text moves up if needed "
 "to fit."
@@ -406,11 +409,11 @@ msgstr ""
 "Posição vertical pretendida do canto superior esquerdo do texto. O texto "
 "sobe se necessário para caber no gráfico."
 
-#: CFTGramplet.py:1317
+#: CFTGramplet.py:1580
 msgid "Annotation font size factor"
 msgstr "Fator de escala da letra da anotação"
 
-#: CFTGramplet.py:1323
+#: CFTGramplet.py:1586
 msgid ""
 "Adjust the annotation font size in the preview and exports. 1.0 is the "
 "reference size. Text wraps without automatic font reduction."
@@ -419,12 +422,12 @@ msgstr ""
 " referência é 1,0. As linhas são divididas automaticamente sem reduzir o "
 "tamanho da letra."
 
-#: CFTGramplet.py:1330
+#: CFTGramplet.py:1594
 #, no-python-format
 msgid "Annotation width (% of plot)"
 msgstr "Largura da anotação (% do gráfico)"
 
-#: CFTGramplet.py:1336
+#: CFTGramplet.py:1600
 msgid ""
 "Set the width of the left-aligned text block as a percentage of the plot. "
 "Text wraps at the selected width or the available space, without changing "
@@ -434,7 +437,7 @@ msgstr ""
 "do gráfico. As linhas são divididas de acordo com a largura selecionada ou o"
 " espaço disponível, sem alterar o tamanho da letra."
 
-#: CFTGramplet.py:1344
+#: CFTGramplet.py:1609
 msgid ""
 "Adjust the size of individual names, dates and ages in the on-screen tree. "
 "The title and export labels have separate size settings."
@@ -443,7 +446,7 @@ msgstr ""
 "apresentada no ecrã. O título e os textos da exportação têm definições de "
 "tamanho próprias."
 
-#: CFTGramplet.py:1345
+#: CFTGramplet.py:1610
 msgid ""
 "Adjust the automatic CFT title size in the preview and exports, "
 "independently of individual labels."
@@ -451,7 +454,7 @@ msgstr ""
 "Ajustar o tamanho do título automático da CFT no ecrã e nas exportações, "
 "independentemente do tamanho dos textos dos indivíduos."
 
-#: CFTGramplet.py:1346
+#: CFTGramplet.py:1611
 msgid ""
 "Longer words are abbreviated to four characters followed by a dot. In "
 "generations 0 and 1, full words may be retained when space permits."
@@ -460,7 +463,7 @@ msgstr ""
 " ponto. Nas gerações 0 e 1, as palavras podem ser mantidas por extenso "
 "quando houver espaço."
 
-#: CFTGramplet.py:1348
+#: CFTGramplet.py:1614
 msgid ""
 "Adjust the thickness of box outlines, date lines and arrow shafts. 1.0 is "
 "the default; known date lines retain a minimum visible thickness."
@@ -469,7 +472,7 @@ msgstr ""
 " e do corpo das setas. O valor predefinido é 1,0; as linhas que assinalam "
 "datas conhecidas mantêm uma espessura mínima visível."
 
-#: CFTGramplet.py:1353
+#: CFTGramplet.py:1621
 msgid ""
 "Controls the lateral clearance of arrows that curve back to reach the target"
 " box. Increase to give the return curve more room. Normal arrows are "
@@ -479,7 +482,7 @@ msgstr ""
 "alcançar a caixa de destino. Aumentar o valor para dar mais espaço à curva. "
 "As restantes setas não são alteradas."
 
-#: CFTGramplet.py:1356
+#: CFTGramplet.py:1624
 msgid ""
 "Adjust the size of arrowheads independently of the arrow shafts. 1.0 is the "
 "reference size; smaller values reduce it and larger values increase it."
@@ -488,7 +491,7 @@ msgstr ""
 "corpo das setas. O valor de referência é 1,0; valores inferiores reduzem o "
 "tamanho e valores superiores aumentam-no."
 
-#: CFTGramplet.py:1357
+#: CFTGramplet.py:1625
 msgid ""
 "Adjust the opacity of the filled marriage and divorce rings. 0 is "
 "transparent and 1 is opaque; outlines remain visible."
@@ -497,7 +500,7 @@ msgstr ""
 " valor 0 corresponde a transparente e o valor 1 a opaco; os contornos "
 "mantêm-se visíveis."
 
-#: CFTGramplet.py:1358
+#: CFTGramplet.py:1626
 msgid ""
 "Adjust the size of dots marking missing or estimated dates. 1.0 is the "
 "reference size."
@@ -505,7 +508,7 @@ msgstr ""
 "Ajustar o tamanho dos pontos que assinalam datas em falta ou estimadas. O "
 "valor de referência é 1,0."
 
-#: CFTGramplet.py:1359
+#: CFTGramplet.py:1627
 msgid ""
 "Without a recorded death event, ages above this threshold are represented as"
 " deceased with an estimated, dotted endpoint. Children without a recorded "
@@ -518,7 +521,7 @@ msgstr ""
 "vivos até esta idade; acima desse limite, utiliza-se a última evidência de "
 "vida com data conhecida."
 
-#: CFTGramplet.py:1361
+#: CFTGramplet.py:1629
 msgid ""
 "Controls the vertical time scale of the representation. Auto determines the "
 "scale from the data. Increasing the number of years reduces the height of "
@@ -528,7 +531,7 @@ msgstr ""
 "determina a escala a partir dos dados. Aumentar o número de anos reduz a "
 "altura das caixas individuais e ajuda a evitar sobreposições entre gerações."
 
-#: CFTGramplet.py:1364
+#: CFTGramplet.py:1632
 msgid ""
 "Show the source family tree name and the date the visualization was "
 "generated."
@@ -536,295 +539,295 @@ msgstr ""
 "Mostrar o nome da árvore genealógica de origem e a data de criação da "
 "visualização."
 
-#: CFTGramplet.py:1365
+#: CFTGramplet.py:1633
 msgid "Show the birth and death years inside the individual boxes when available."
 msgstr ""
 "Mostrar os anos de nascimento e óbito nas caixas dos indivíduos, quando "
 "conhecidos."
 
-#: CFTGramplet.py:1366
+#: CFTGramplet.py:1634
 msgid "Show individual ages when the available dates permit their calculation."
 msgstr ""
 "Mostrar as idades dos indivíduos quando as datas disponíveis permitem "
 "calculá-las."
 
-#: CFTGramplet.py:1367
-msgid "Show one tick on the outer edge of the individual box for each other family, following the Gramps family order."
-msgstr "Mostrar uma marca no contorno exterior da caixa de cada indivíduo por cada outra família, respeitando a ordem das famílias no Gramps."
+#: CFTGramplet.py:1635
+msgid "Show a tick for each other family in Gramps order, or for every own family on an individual root."
+msgstr "Apresentar um traço por cada outra família, pela ordem do Gramps, ou por cada família constituída numa raiz individual."
 
-#: CFTGramplet.py:1368
+#: CFTGramplet.py:1639
 msgid "Show the click, zoom and pan hint when hovering over a CFT canvas."
 msgstr ""
 "Mostrar a dica de clique, zoom e deslocação ao passar o ponteiro do rato "
 "sobre a CFT."
 
-#: CFTGramplet.py:1371
+#: CFTGramplet.py:1649
 msgid "Individual labels font size factor"
 msgstr "Fator de escala da letra dos indivíduos"
 
-#: CFTGramplet.py:1372
+#: CFTGramplet.py:1650
 msgid "Title font size factor"
 msgstr "Fator de escala da letra do título"
 
-#: CFTGramplet.py:1373
+#: CFTGramplet.py:1651
 msgid "Abbreviate words longer than (characters)"
 msgstr "Abreviar palavras com mais de (caracteres)"
 
-#: CFTGramplet.py:1374
+#: CFTGramplet.py:1653
 msgid "Line width factor"
 msgstr "Fator de espessura das linhas"
 
-#: CFTGramplet.py:1375
+#: CFTGramplet.py:1654
 msgid "Short arrow curvature"
 msgstr "Curvatura das setas curtas"
 
-#: CFTGramplet.py:1376
+#: CFTGramplet.py:1655
 msgid "Long arrow curvature"
 msgstr "Curvatura das setas longas"
 
-#: CFTGramplet.py:1379
+#: CFTGramplet.py:1658
 msgid "Arrow return horizontal clearance"
 msgstr "Afastamento horizontal das setas de retorno"
 
-#: CFTGramplet.py:1380
+#: CFTGramplet.py:1659
 msgid "Arrow return vertical clearance"
 msgstr "Afastamento vertical das setas de retorno"
 
-#: CFTGramplet.py:1355
+#: CFTGramplet.py:1623
 msgid "Controls the vertical amplitude of arrows that curve back to reach the target box. 1.0 is the reference amplitude. Normal arrows are unchanged."
 msgstr "Controlar a amplitude vertical das setas que fazem uma curva de retorno para alcançar a caixa de destino. A amplitude de referência é 1,0. As restantes setas não são alteradas."
 
-#: CFTGramplet.py:1381
+#: CFTGramplet.py:1662
 msgid "Arrowhead size factor"
 msgstr "Fator de tamanho das pontas das setas"
 
-#: CFTGramplet.py:1382
+#: CFTGramplet.py:1663
 msgid "Ring opacity"
 msgstr "Opacidade das alianças"
 
-#: CFTGramplet.py:1383
+#: CFTGramplet.py:1664
 msgid "Missing date dot size factor"
 msgstr "Fator de tamanho dos pontos de datas em falta"
 
-#: CFTGramplet.py:1384
+#: CFTGramplet.py:1665
 msgid "Maximum assumed lifespan (years)"
 msgstr "Longevidade máxima presumida (anos)"
 
-#: CFTGramplet.py:1400
+#: CFTGramplet.py:1689
 msgid "Years per generation box"
 msgstr "Anos por caixa de geração"
 
-#: CFTGramplet.py:1405
+#: CFTGramplet.py:1694
 msgid "Auto"
 msgstr "Automático"
 
-#: CFTGramplet.py:1520
+#: CFTGramplet.py:1809
 msgid "Show title"
 msgstr "Mostrar título"
 
-#: CFTGramplet.py:1520
+#: CFTGramplet.py:1809
 msgid "Show tree name and generation date"
 msgstr "Mostrar nome da árvore e data de criação"
 
-#: CFTGramplet.py:1521
+#: CFTGramplet.py:1810
 msgid "Show birth and death dates"
 msgstr "Mostrar datas de nascimento e óbito"
 
-#: CFTGramplet.py:1521
+#: CFTGramplet.py:1810
 msgid "Show ages"
 msgstr "Mostrar idades"
 
-#: CFTGramplet.py:1522
+#: CFTGramplet.py:1811
 msgid "Show previous and subsequent families"
 msgstr "Mostrar famílias anteriores e posteriores"
 
-#: CFTGramplet.py:1523
+#: CFTGramplet.py:1814
 msgid "Show interaction hints"
 msgstr "Mostrar dicas de interação"
 
-#: CFTGramplet.py:1573
+#: CFTGramplet.py:1858
 msgid "CFT — Legend"
 msgstr "CFT — Legenda"
 
-#: CFTGramplet.py:1574
+#: CFTGramplet.py:1859
 msgid "Close"
 msgstr "Fechar"
 
-#: CFTGramplet.py:1922
+#: CFTGramplet.py:2248
 msgid "No active person. Select a person in Gramps."
 msgstr "Não há nenhum indivíduo ativo. Selecione um indivíduo no Gramps."
 
-#: CFTGramplet.py:698 CFTGramplet.py:1940
+#: CFTGramplet.py:913 CFTGramplet.py:2272
 #, python-brace-format
 msgid "CFT preprocessing error: {error}"
 msgstr "Erro no pré-processamento da CFT: {error}"
 
-#: cft_cairo_renderer.py:1757 cft_cairo_renderer.py:2593
+#: cft_cairo_renderer.py:1964 cft_cairo_renderer.py:2831
 msgid "b."
 msgstr "n."
 
-#: cft_cairo_renderer.py:1759 cft_cairo_renderer.py:2594
+#: cft_cairo_renderer.py:1966 cft_cairo_renderer.py:2832
 msgid "d."
 msgstr "f."
 
-#: cft_cairo_renderer.py:1868
+#: cft_cairo_renderer.py:2082
 #, python-brace-format
 msgid "CFT for {husband} and {wife}"
 msgstr "CFT de {husband} e {wife}"
 
-#: cft_cairo_renderer.py:1884
+#: cft_cairo_renderer.py:2098
 #, python-brace-format
 msgid "Generated on {date}"
 msgstr "Gerada em {date}"
 
-#: cft_cairo_renderer.py:2292
+#: cft_cairo_renderer.py:2530
 msgid "Choose positive dimensions and a valid export mode."
 msgstr "Escolha dimensões positivas e um modo de exportação válido."
 
-#: cft_cairo_renderer.py:2323
+#: cft_cairo_renderer.py:2561
 #, python-brace-format
 msgid "Maximum resolution for this page: {dpi} DPI ({pixels} px per side)."
 msgstr "Resolução máxima para esta página: {dpi} DPI ({pixels} px por lado)."
 
-#: cft_cairo_renderer.py:2327
+#: cft_cairo_renderer.py:2565
 #, python-brace-format
 msgid "Choose 100–{pixels} pixels per side."
 msgstr "Escolha entre 100 e {pixels} pixéis por lado."
 
-#: cft_cairo_renderer.py:2349
+#: cft_cairo_renderer.py:2587
 msgid "PDF dimensions must be between 1 and 5080 mm."
 msgstr "As dimensões do PDF têm de estar entre 1 e 5080 mm."
 
-#: cft_cairo_renderer.py:2357
+#: cft_cairo_renderer.py:2595
 msgid "Font size factor must be between 0.5 and 2.0."
 msgstr "O fator de escala da letra tem de estar entre 0,5 e 2,0."
 
-#: cft_cairo_renderer.py:2362
+#: cft_cairo_renderer.py:2600
 msgid "Unknown file type."
 msgstr "Tipo de ficheiro desconhecido."
 
-#: cft_cairo_renderer.py:2364
+#: cft_cairo_renderer.py:2602
 msgid "JPEG quality must be between 1 and 100."
 msgstr "A qualidade JPEG tem de estar entre 1 e 100."
 
-#: cft_cairo_renderer.py:2518
+#: cft_cairo_renderer.py:2756
 msgid "JPEG encoding failed."
 msgstr "Falha na codificação JPEG."
 
-#: cft_cairo_renderer.py:2534
+#: cft_cairo_renderer.py:2772
 msgid "Without further news"
 msgstr "Sem mais notícias"
 
-#: cft_cairo_renderer.py:2535
+#: cft_cairo_renderer.py:2773
 msgid "Died in infancy (under 5 years)"
 msgstr "Faleceu na infância (menos de 5 anos)"
 
-#: cft_cairo_renderer.py:2536
+#: cft_cairo_renderer.py:2774
 msgid "Died as a minor (5–17 years)"
 msgstr "Faleceu antes da maioridade (5–17 anos)"
 
-#: cft_cairo_renderer.py:2537
+#: cft_cairo_renderer.py:2775
 msgid "Alive or died with no recorded descendants"
 msgstr "Vivo ou falecido sem descendentes registados"
 
-#: cft_cairo_renderer.py:2538
+#: cft_cairo_renderer.py:2776
 msgid "With partner but no recorded descendants"
 msgstr "Com cônjuge ou companheiro, sem descendentes registados"
 
-#: cft_cairo_renderer.py:2539
+#: cft_cairo_renderer.py:2777
 msgid "With recorded descendants"
 msgstr "Com descendentes registados"
 
-#: cft_cairo_renderer.py:2576
+#: cft_cairo_renderer.py:2814
 msgid "Contextual Family Trees — Legend"
 msgstr "Árvores genealógicas contextuais — Legenda"
 
-#: cft_cairo_renderer.py:2590
+#: cft_cairo_renderer.py:2828
 msgid "Husband"
 msgstr "Marido"
 
-#: cft_cairo_renderer.py:2591
+#: cft_cairo_renderer.py:2829
 msgid "Wife"
 msgstr "Mulher"
 
-#: cft_cairo_renderer.py:2605
+#: cft_cairo_renderer.py:2843
 msgid "Marriage recorded"
 msgstr "Casamento registado"
 
-#: cft_cairo_renderer.py:2607
+#: cft_cairo_renderer.py:2845
 msgid "Marriage date known"
 msgstr "Data de casamento conhecida"
 
-#: cft_cairo_renderer.py:2609
+#: cft_cairo_renderer.py:2847
 msgid "Divorce date known"
 msgstr "Data de divórcio conhecida"
 
-#: cft_cairo_renderer.py:2611
+#: cft_cairo_renderer.py:2849
 msgid "Divorce recorded"
 msgstr "Divórcio registado"
 
-#: cft_cairo_renderer.py:2613
+#: cft_cairo_renderer.py:2851
 msgid "Missing dates"
 msgstr "Datas em falta"
 
-#: cft_cairo_renderer.py:2617
+#: cft_cairo_renderer.py:2855
 msgid "Previous family"
 msgstr "Família anterior"
 
-#: cft_cairo_renderer.py:2618
+#: cft_cairo_renderer.py:2856
 msgid "Subsequent family"
 msgstr "Família posterior"
 
-#: cft_cairo_renderer.py:2632
+#: cft_cairo_renderer.py:2870
 msgid "Male"
 msgstr "Masculino"
 
-#: cft_cairo_renderer.py:2633
+#: cft_cairo_renderer.py:2871
 msgid "Female"
 msgstr "Feminino"
 
-#: cft_cairo_renderer.py:2635
+#: cft_cairo_renderer.py:2873
 msgid "Unknown"
 msgstr "Desconhecido"
 
-#: cft_cairo_renderer.py:2638
+#: cft_cairo_renderer.py:2876
 msgid "Children"
 msgstr "Filhos"
 
-#: cft_cairo_renderer.py:2652
+#: cft_cairo_renderer.py:2890
 msgid "Date prefixes: ~ estimated, < before, > after, ? unknown."
 msgstr "Prefixos das datas: ~ estimada, < antes, > depois, ? desconhecida."
 
-#: cft_cairo_renderer.py:2653
+#: cft_cairo_renderer.py:2891
 msgid "Dashed empty box: insufficient dates; one edge tick per other family."
 msgstr "Caixa vazia tracejada: datas insuficientes; uma marca no contorno por cada outra família."
 
 #: cft_person_details.py:72
-msgid "Unknown partner"
-msgstr "Parceiro desconhecido"
+msgid "No partner recorded"
+msgstr "Sem parceiro registado"
 
-#: CFTGramplet.py:1529
+#: CFTGramplet.py:1813
 msgid "Use Gramps gender colors"
 msgstr "Usar as cores de sexo do Gramps"
 
-#: CFTGramplet.py:1531
+#: CFTGramplet.py:1637
 msgid "Use the gender colors from Gramps. When unchecked, use the CFT colors."
 msgstr "Usar as cores de sexo do Gramps. Quando desmarcada, utilizar as cores da CFT."
 
-#: cft_cairo_renderer.py:2290
+#: cft_cairo_renderer.py:2528
 msgid "Width must be greater than height."
 msgstr "A largura deve ser superior à altura."
 
-#: cft_cairo_renderer.py:1590
+#: cft_cairo_renderer.py:1788
 #. Caption for the selected individual when the parental couple is drawn as root.
 msgid "(root without partner)"
 msgstr "(raiz sem parceiro)"
 
-#: cft_cairo_renderer.py:2320
+#: cft_cairo_renderer.py:2558
 msgid "Resolution must be between 200 and 1200 DPI."
 msgstr "A resolução deve estar entre 200 e 1200 DPI."
 
-#: CFTGramplet.py:1159
+#: CFTGramplet.py:1409
 msgid ""
 "\n"
 "Warning: large image; export may require substantial memory."
@@ -833,27 +836,26 @@ msgstr ""
 "Aviso: imagem de grandes dimensões; a exportação pode necessitar de muita "
 "memória."
 
-#: CFTGramplet.py:1153
+#: CFTGramplet.py:1403
 #, python-brace-format
 msgid " | {dpi} DPI"
 msgstr " | {dpi} DPI"
 
-#: cft_cairo_renderer.py:1866
+#: cft_cairo_renderer.py:2077 cft_cairo_renderer.py:2081
 #, python-brace-format
 msgid "CFT for {person}"
 msgstr "CFT de {person}"
 
-#: CFTGramplet.py:951 CFTGramplet.py:1910
-#. Status for a selected person without a complete own or biological parental
-#. couple.
-msgid "Unable to draw a CFT: no partner or parental couple recorded."
-msgstr "Não é possível desenhar a CFT: não há parceiro nem casal parental registado."
+#: CFTGramplet.py:1197 CFTGramplet.py:2236
+#. Status for a selected person without an eligible root under the current settings.
+msgid "Unable to draw a CFT: no eligible root family."
+msgstr "Não é possível desenhar a CFT: não existe uma família de raiz elegível."
 
-#: CFTGramplet.py:348 CFTGramplet.py:375
+#: CFTGramplet.py:351 CFTGramplet.py:388
 msgid "Select a person in Gramps."
 msgstr "Selecione um indivíduo no Gramps."
 
-#: CFTGramplet.py:1349
+#: CFTGramplet.py:1615
 msgid ""
 "Adjust the curvature of short connecting arrows. 1.0 is the reference "
 "curvature. Larger values generally produce more curved connectors."
@@ -861,11 +863,11 @@ msgstr ""
 "Ajustar a curvatura das setas de ligação curtas. A curvatura de referência é"
 " 1,0. Valores superiores produzem geralmente setas mais curvas."
 
-#: CFTGramplet.py:1350
+#: CFTGramplet.py:1616
 msgid "Adjust the curvature of arrows outside the normal binary tree template whose horizontal span exceeds four individual destination box widths. 1.0 is the reference curvature."
 msgstr "Ajustar a curvatura das setas fora da estrutura binária normal da árvore cuja extensão horizontal excede quatro larguras da caixa individual de destino. A curvatura de referência é 1,0."
 
-#: CFTGramplet.py:1363
+#: CFTGramplet.py:1631
 msgid ""
 "Show the automatic title naming the selected person and their partner, if "
 "any, in the preview and exports. Hide it to give the tree more vertical "
@@ -875,55 +877,55 @@ msgstr ""
 "existir, do seu parceiro, no ecrã e nas exportações. Desative esta opção "
 "para dar mais espaço vertical à árvore."
 
-#: cft_cairo_renderer.py:2540
+#: cft_cairo_renderer.py:2778
 msgid "Direct ancestor (connecting arrow)"
 msgstr "Ascendente direto (seta de ligação)"
 
-#: cft_cairo_renderer.py:2467
+#: cft_cairo_renderer.py:2705
 msgid "Could not allocate PNG pixel buffer."
 msgstr "Não foi possível reservar memória para o buffer de pixéis PNG."
 
-#: cft_cairo_renderer.py:2470
+#: cft_cairo_renderer.py:2708
 msgid "PNG encoding failed."
 msgstr "Falha na codificação PNG."
 
-#: CFTGramplet.py:1418 CFTGramplet.py:1441 CFTGramplet.py:1464
+#: CFTGramplet.py:1707 CFTGramplet.py:1730 CFTGramplet.py:1753
 msgid "Font family"
 msgstr "Tipo de letra"
 
-#: CFTGramplet.py:1423
+#: CFTGramplet.py:1712
 msgid "Gramps default"
 msgstr "Predefinição do Gramps"
 
-#: CFTGramplet.py:1435
+#: CFTGramplet.py:1724
 msgid "Unavailable"
 msgstr "Indisponível"
 
-#: CFTGramplet.py:1513
+#: CFTGramplet.py:1802
 msgid "Choose the font family for the CFT, legend and exports. Gramps default follows the interface font when available."
 msgstr "Escolha o tipo de letra para a CFT, a legenda e as exportações. A predefinição do Gramps utiliza o tipo de letra da interface, quando disponível."
 
-#: cft_cairo_renderer.py:2582
+#: cft_cairo_renderer.py:2820
 msgid "Further ancestry recorded"
 msgstr "Ascendência adicional registada"
 
-#: CFTGramplet.py:1442
+#: CFTGramplet.py:1731
 msgid "_Cancel"
 msgstr "_Cancelar"
 
-#: CFTGramplet.py:1443
+#: CFTGramplet.py:1732
 msgid "Select"
 msgstr "Selecionar"
 
-#: CFTGramplet.py:1450
+#: CFTGramplet.py:1739
 msgid "Search"
 msgstr "Pesquisar"
 
-#: cft_cairo_renderer.py:2634
+#: cft_cairo_renderer.py:2872
 msgid "Other"
 msgstr "Outro"
 
-#: CFTGramplet.py:1354 CFTGramplet.py:1355
+#: CFTGramplet.py:1622 CFTGramplet.py:1623
 msgid "Only long arrows with a return are affected."
 msgstr "Apenas as setas longas com curva de retorno são afetadas."
 
@@ -935,46 +937,87 @@ msgstr "Mostrar a legenda completa"
 msgid "Scroll to zoom; drag to pan."
 msgstr "Use a roda do rato para ampliar ou reduzir e arraste para deslocar a legenda."
 
-#: CFTGramplet.py:1595
+#: CFTGramplet.py:1656
 msgid "Direct long arrow offset X"
 msgstr "Deslocamento X das setas longas diretas"
 
-#: CFTGramplet.py:1596
+#: CFTGramplet.py:1657
 msgid "Direct long arrow offset Y"
 msgstr "Deslocamento Y das setas longas diretas"
 
-#: CFTGramplet.py:1351
+#: CFTGramplet.py:1617
 msgid "Move the second control point of direct long arrows horizontally, relative to the destination couple width. Positive values move it away from the destination; negative values bring it closer. Zero preserves the automatic horizontal position."
 msgstr "Desloca horizontalmente o segundo ponto de controlo das setas longas diretas, em relação à largura do casal de destino. Valores positivos afastam-no do destino; negativos aproximam-no. Zero preserva a posição horizontal automática."
 
-#: CFTGramplet.py:1352
+#: CFTGramplet.py:1619
 msgid "Move the second control point of direct long arrows vertically, relative to the generation box height. Positive values raise the curve; negative values lower it. Zero preserves the automatic vertical position."
 msgstr "Desloca verticalmente o segundo ponto de controlo das setas longas diretas, em relação à altura da caixa de geração. Valores positivos elevam a curva; negativos baixam-na. Zero preserva a posição vertical automática."
 
-#: CFTGramplet.py:367
+#: CFTGramplet.py:370
 msgid "Generations"
 msgstr "Gerações"
 
-#: CFTGramplet.py:1599
+#: CFTGramplet.py:1660
 msgid "Long return arrow offset X"
 msgstr "Deslocamento X das setas longas de retorno"
 
-#: CFTGramplet.py:1600
+#: CFTGramplet.py:1661
 msgid "Long return arrow offset Y"
 msgstr "Deslocamento Y das setas longas de retorno"
 
-#: CFTGramplet.py:1568
+#: CFTGramplet.py:1618
 msgid "Move the second control point of long return arrows horizontally, relative to the destination couple width. Positive values move it away from the destination; negative values bring it closer. Zero preserves the automatic horizontal position."
 msgstr "Desloca horizontalmente o segundo ponto de controlo das setas longas de retorno, em relação à largura do casal de destino. Valores positivos afastam-no do destino; negativos aproximam-no. Zero preserva a posição horizontal automática."
 
-#: CFTGramplet.py:1570
+#: CFTGramplet.py:1620
 msgid "Move the second control point of long return arrows vertically, relative to the generation box height. Positive values raise the curve; negative values lower it. Zero preserves the automatic vertical position."
 msgstr "Desloca verticalmente o segundo ponto de controlo das setas longas de retorno, em relação à altura da caixa de geração. Valores positivos elevam a curva; negativos baixam-na. Zero preserva a posição vertical automática."
 
-#: CFTGramplet.py:1618
+#: CFTGramplet.py:1652
 msgid "Box width factor"
 msgstr "Fator de largura das caixas"
 
-#: CFTGramplet.py:1589
+#: CFTGramplet.py:1613
 msgid "Adjust the width of individual boxes without changing their height, font size or child symbols. 1.0 is the original width. Each generation is limited separately by its available horizontal space."
 msgstr "Ajusta a largura das caixas dos indivíduos sem alterar a sua altura, o tamanho de letra ou os símbolos dos filhos. 1,0 corresponde à largura original. Cada geração é limitada separadamente pelo espaço horizontal disponível."
+
+#: CFTGramplet.py:1812
+msgid "Enable single-person roots"
+msgstr "Ativar raízes de uma só pessoa"
+
+#: CFTGramplet.py:1636
+msgid "Allow individual roots without children and single-parent family roots. When disabled, use only couple roots and the parental-couple fallback."
+msgstr "Permitir raízes individuais sem filhos e raízes de famílias monoparentais. Quando desativada, utilizar apenas casais de raiz e, em alternativa, o casal parental."
+
+#: CFTGramplet.py:1811
+msgid "Parental family order"
+msgstr "Ordenação das famílias parentais"
+
+#: CFTGramplet.py:1814
+msgid "Biological parents first"
+msgstr "Pais biológicos primeiro"
+
+#: CFTGramplet.py:1815
+msgid "Non-biological parents first"
+msgstr "Pais não biológicos primeiro"
+
+#: CFTGramplet.py:1816
+msgid "Gramps parental family order"
+msgstr "Ordem das famílias parentais no Gramps"
+
+#: CFTGramplet.py:1819
+msgid "Choose the first eligible parental family under this ordering at every generation. Families within each relationship category follow the Gramps order."
+msgstr "Seleciona a primeira família parental elegível segundo esta ordenação em todas as gerações. Dentro de cada categoria de relação, as famílias seguem a ordem do Gramps."
+
+#: cft_cairo_renderer.py:2896
+msgid "Non-biological parental relationship"
+msgstr "Relação parental não biológica"
+
+
+#: CFTGramplet.py
+msgid "Set as CFT root"
+msgstr "Definir como raiz da CFT"
+
+#: CFTGramplet.py
+msgid "Parents"
+msgstr "Progenitores"

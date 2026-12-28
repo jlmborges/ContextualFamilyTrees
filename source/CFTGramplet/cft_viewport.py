@@ -104,6 +104,11 @@ class Viewport:
         cx, cy = self.width / 2, self.height / 2
         return cx + (x - cx - self.x) / self.zoom, cy + (y - cy - self.y) / self.zoom
 
+    def from_canvas(self, x, y):
+        """Map unzoomed canvas coordinates into the visible viewport."""
+        cx, cy = self.width / 2, self.height / 2
+        return cx + self.x + (x - cx) * self.zoom, cy + self.y + (y - cy) * self.zoom
+
     def apply(self, cr):
         """Apply the viewport transform to the current Cairo context."""
         cx, cy = self.width / 2, self.height / 2

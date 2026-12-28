@@ -23,6 +23,7 @@ computations live in separate modules.
 """
 import os
 import logging
+import math
 from contextlib import nullcontext
 from time import perf_counter
 
@@ -58,7 +59,7 @@ if _plugin_dir not in sys.path:
     sys.path.insert(0, _plugin_dir)
 from cft_viewport import Viewport
 from cft_preferences import PREFERENCES, MIN_GENERATIONS, MAX_GENERATIONS
-from cft_preprocessing import compute, marriage_date_key
+from cft_preprocessing import compute, marriage_date_key, represented_parent_families
 from cft_gramps_adapter import (SNAPSHOTS, ReadMetrics, MeasuredDatabase,
                                 diagnostic_print, flush_diagnostics, phase_trace, PROFILE_SNAPSHOT, ScopedReader)
 from cft_person_details import details
@@ -94,6 +95,7 @@ class ZoomControls:
         self._double_candidate = None
         self._double_pressed = False
         self.popover = None
+        self.selected_person_id = None
         self.toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         self.toolbar.set_halign(Gtk.Align.END)
         self.minus = Gtk.Button(label="−")
@@ -112,9 +114,11 @@ class ZoomControls:
         self.plus.connect("clicked", lambda *_: self.zoom_by(1))
         self.fit_button.connect("clicked", lambda *_: self.reset())
         self.set_interaction_hints(show_hints)
+        canvas.set_can_focus(True)
         canvas.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK |
                           Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
-                          Gdk.EventMask.POINTER_MOTION_MASK)
+                          Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.KEY_PRESS_MASK)
+        canvas.connect("key-press-event", self.key_press)
         canvas.connect("scroll-event", self.scroll)
         canvas.connect("button-press-event", self.press)
         canvas.connect("button-release-event", self.release)
@@ -183,11 +187,38 @@ class ZoomControls:
             steps = -dy
         else:
             return False
+        self.canvas.grab_focus()
         self.zoom_by(steps, event.x, event.y)
         return True
 
+    def key_press(self, widget, event):
+        """Pan the focused, enlarged diagram in the direction of the key."""
+        if not self.active or not widget.has_focus():
+            return False
+        if event.keyval == Gdk.KEY_Escape and self.popover is not None:
+            self.close_popover()
+            return True
+        if self.view.zoom <= 1 or event.state & Gtk.accelerator_get_default_mod_mask():
+            return False
+        step = 40  # constant movement in viewport pixels, regardless of zoom
+        direction = {Gdk.KEY_Left: (-step, 0), Gdk.KEY_Right: (step, 0),
+                     Gdk.KEY_Up: (0, -step), Gdk.KEY_Down: (0, step)}.get(event.keyval)
+        if direction is None:
+            return False
+        self.cancel_interaction()
+        self.view.pan(*direction)
+        self.canvas.queue_draw()
+        return True
+
+    def select_person(self, person_id):
+        """Highlight only the inspected person in this interactive canvas."""
+        if self.selected_person_id != person_id:
+            self.selected_person_id = person_id
+            self.canvas.queue_draw()
+
     def close_popover(self):
         popover, self.popover = self.popover, None
+        self.select_person(None)
         if popover is not None:
             popover.destroy()
 
@@ -204,6 +235,38 @@ class ZoomControls:
             if region:
                 return (region.person_id, region.family_handle)
         return None
+
+    def details_anchor(self, target, x, y):
+        """Anchor the details panel to the actual clicked glyph, not the pointer.
+
+        Hit regions use unzoomed coordinates. Convert to widget coordinates
+        and clip to the visible viewport, including when zoomed and panned.
+        """
+        px, py = self.view.to_canvas(x, y)
+        region = hit_region(self.hit_regions, px, py)
+        if region and (region.person_id, region.family_handle) == target:
+            # Name labels can lie outside the box. Anchor to the nearest
+            # matching glyph rather than to the text, even for repeated IDs.
+            if region.kind == 'label':
+                glyphs = [r for r in self.hit_regions if r.kind != 'label' and
+                          (r.person_id, r.family_handle) == target]
+                if glyphs:
+                    def distance(r):
+                        dx = max(r.x - px, 0, px - r.x - r.width)
+                        dy = max(r.y - py, 0, py - r.y - r.height)
+                        return dx * dx + dy * dy
+                    region = min(glyphs, key=distance)
+            l, t = self.view.from_canvas(region.x, region.y)
+            r, b = self.view.from_canvas(region.x + region.width, region.y + region.height)
+            # A small gap also keeps the thicker selection outline visible.
+            l = max(0, math.floor(l - 3))
+            t = max(0, math.floor(t))
+            r = min(int(self.view.width), math.ceil(r + 3))
+            b = min(int(self.view.height), math.ceil(b))
+            if r > l and b > t:
+                return l, t, r - l, b - t
+        # A stale or entirely clipped glyph must never produce an invalid anchor.
+        return int(x), int(y), 1, 1
 
     def _show_pending_click(self):
         self._click_timer = None
@@ -225,6 +288,7 @@ class ZoomControls:
             return False
         if event.type == Gdk.EventType.BUTTON_PRESS:
             self.close_popover()
+            self.canvas.grab_focus()
             self._double_candidate = self._pending_click[0] if self._pending_click else None
             self._cancel_click()
             self._double_pressed = False
@@ -305,7 +369,8 @@ class ZoomControls:
             # Cairo transforms the drawing commands, not an intermediate bitmap.
             regions = []
             self.hit_regions = []
-            paint(cr, w, h, scene, _PANGO, visual, hit_regions=regions)
+            paint(cr, w, h, scene, _PANGO, visual, hit_regions=regions,
+                  selected_person_id=self.selected_person_id)
             self.hit_regions = regions
         finally:
             cr.restore()
@@ -331,6 +396,7 @@ class CFTGramplet(Gramplet):
         self.cft_results = {}
         self._root_choices = {}  # displayed family ID -> Gramps family handle
         self._root_context = None  # database and active-person handle
+        self._menu_own_families = set()
         self._menu_context = None  # retained through a deferred refresh
         self._menu_fid = None
         self._menu_cache = {}  # family ID -> choices for its two partners
@@ -343,6 +409,7 @@ class CFTGramplet(Gramplet):
         self._scene = None
         self._pending_record_view = None
         self._pending_navigation = None  # one-shot (db, person handle, family handle)
+        self._explicit_root = None  # (db, person handle, 'single' or 'family'), local to this instance
         self._open_windows = {}  # window -> (zoom controller, canvas, status label)
         self._refresh_source = None
         self._pending_reason = "host"
@@ -404,7 +471,8 @@ class CFTGramplet(Gramplet):
         self._add_progress_bar(preview_box)
         preview_box.pack_start(self.preview_zoom.toolbar, False, False, 0)
         preview_box.pack_start(self.preview, True, True, 0)
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self._control_rows.set_margin_bottom(6)
         panel.pack_start(self._control_rows, False, False, 0)
         container = self.gui.get_container_widget()
         container.remove(self.gui.textview)
@@ -651,7 +719,7 @@ class CFTGramplet(Gramplet):
         label.set_line_wrap(True)
         label.set_margin_start(8)
         label.set_margin_end(8)
-        label.set_margin_bottom(6)
+        label.set_margin_bottom(1)
         label.set_tooltip_text(_("A contextual family tree visualization design (DOI)"))
         return label
 
@@ -741,10 +809,34 @@ class CFTGramplet(Gramplet):
         # The lifespan threshold changes the estimated dates and child glyphs,
         # not just the drawing style. Rebuild scenes rather than only repaint.
         rebuild = (self.generations != values['generations']
-                   or self.visual['max_age'] != values['visual']['max_age'])
+                   or self.visual['max_age'] != values['visual']['max_age']
+                   or self.visual['show_individual_root'] != values['visual']['show_individual_root']
+                   or self.visual['parental_family_order'] != values['visual']['parental_family_order'])
         redraw = any(value != values['visual'][key]
                      for key, value in self.visual.items() if key != 'show_interaction_hints')
         hints_changed = self.visual['show_interaction_hints'] != values['visual']['show_interaction_hints']
+        if (self.visual['show_individual_root'] != values['visual']['show_individual_root']
+                or self.visual['parental_family_order'] != values['visual']['parental_family_order']):
+            # Re-evaluate a parental fallback when the ancestry or root mode changes.
+            # Keep an explicitly selected own union.
+            scene = self._scene or {}
+            row = (scene.get('couples') or [{}])[0]
+            handles = scene.get('person_handles', {})
+            if self.get_active('Person') not in (handles.get(row.get('id_h')),
+                                                 handles.get(row.get('id_m'))):
+                self._menu_context = None
+        # Disabling the feature must also leave any explicit individual
+        # mode. Prefer the selected real family when returning to couples.
+        if self.visual['show_individual_root'] and not values['visual']['show_individual_root']:
+            if self._explicit_root is not None:
+                db, handle, _mode = self._explicit_root
+                preferred = self._root_choices.get(self.root_combo.get_active_id())
+                if isinstance(preferred, tuple):
+                    preferred = None
+                self._pending_navigation = ((db, handle, preferred)
+                    if db is self.dbstate.db and handle == self.get_active('Person') else None)
+                self._menu_context = None
+            self._explicit_root = None
         self._read_preferences(values)
         self._sync_spin()
         if hints_changed:
@@ -810,6 +902,7 @@ class CFTGramplet(Gramplet):
         self._menu_cache.clear()
         self._pending_record_view = None
         self._pending_navigation = None
+        self._explicit_root = None
         self.preview_zoom.cancel_interaction()
         for window in list(self._open_windows):
             window.destroy()
@@ -997,7 +1090,7 @@ class CFTGramplet(Gramplet):
                     cr.show_text(str(exc)[:160])
             return False
         canvas.connect("draw", draw)
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
         status = Gtk.Label()
         status.set_no_show_all(True)
         status.set_line_wrap(True)
@@ -1013,7 +1106,7 @@ class CFTGramplet(Gramplet):
         # Match the native Undock footer without adding a top control row.
         footer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         footer_row.set_halign(Gtk.Align.CENTER)
-        footer_row.set_margin_bottom(3)
+        footer_row.set_margin_bottom(1)
         footer = self._paper_footer()
         footer.set_margin_bottom(0)
         footer.set_valign(Gtk.Align.CENTER)
@@ -1059,7 +1152,7 @@ class CFTGramplet(Gramplet):
         if not handle or not db.is_open():
             return
         try:
-            info = details(db, handle)
+            info = details(db, handle, scene.get('represented_parent_families', {}).get(pid, ()))
         except Exception as exc:
             parent = zoom.canvas.get_toplevel()
             ErrorDialog("CFT", _("Unable to read person details: {error}").format(error=exc),
@@ -1071,10 +1164,16 @@ class CFTGramplet(Gramplet):
         popover = Gtk.Popover.new(zoom.canvas)
         zoom.popover = popover
         rect = Gdk.Rectangle()
-        rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        rect.x, rect.y, rect.width, rect.height = zoom.details_anchor(target, x, y)
         popover.set_pointing_to(rect)
-        popover.set_position(Gtk.PositionType.RIGHT)
-        popover.set_modal(True)
+        # Prefer the side with more visible space. GTK may flip or constrain
+        # the panel further if the containing window cannot accommodate it.
+        left = rect.x
+        right = zoom.view.width - (rect.x + rect.width)
+        popover.set_position(Gtk.PositionType.RIGHT if right >= left else Gtk.PositionType.LEFT)
+        # Do not grab pointer input: a press on the diagram closes this
+        # popover and the same gesture can immediately start panning.
+        popover.set_modal(False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7, margin=12)
         def label(text, bold=False):
             widget = Gtk.Label()
@@ -1091,24 +1190,29 @@ class CFTGramplet(Gramplet):
             known = [v for v in values if v]
             if known:
                 label(title, True)
-                label('\n'.join(known))
+                label(' — '.join(known))
             return bool(known)
-        label(info['name'], True)
-        label(info['id'])
+        label(f"{info['name']} ({info['id']})", True)
         birth_shown = event_section(_('Birth'), info['birth'])
-        if info['marriages']:
-            label(_('Marriage'), True)
-            for partner, event_date, place in info['marriages']:
-                label('\n'.join(v for v in (partner, event_date, place) if v))
+        if info['parents']:
+            label(_('Parents'), True)
+            label('\n'.join(f'{name} ({relationship})' for name, relationship in info['parents']))
+        for relationship, partner, events in info['families']:
+            label(_('Family – {relationship}').format(relationship=relationship), True)
+            lines = [partner]
+            for event_date, place in events:
+                if event_date or place:
+                    lines.append(' — '.join(v for v in (event_date, place) if v))
+            label('\n'.join(lines))
         death_shown = event_section(_('Death'), info['death'])
-        if not (birth_shown or death_shown or info['marriages']):
+        if not (birth_shown or death_shown or info['families']):
             label(_('No life events recorded.'))
         # Give names and places room; long histories remain scrollable.
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_min_content_width(540)
+        scroll.set_min_content_width(400)
         scroll.set_max_content_height(460)
-        scroll.set_size_request(540, -1)
+        scroll.set_size_request(400, -1)
         scroll.set_propagate_natural_height(True)
         scroll.add_with_viewport(box)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=8)
@@ -1122,22 +1226,49 @@ class CFTGramplet(Gramplet):
             self.edit_person(db, handle, parent)
         edit.connect('clicked', edit_selected)
         outer.pack_start(edit, False, False, 0)
-        if (handle != self.get_active("Person") or
-                (family_handle and family_handle != scene.get('root_family_handle'))):
-            button = Gtk.Button(label=_("Set as CFT root"))
+        # Explicit root types are offered only when individual roots are enabled.
+        def root_button(caption, mode=None):
+            button = Gtk.Button(label=caption)
             button.set_tooltip_text(_("Show the CFT for this person and select them in Gramps"))
             def activate(*_args):
                 parent = zoom.canvas.get_toplevel()
                 zoom.close_popover()
-                self.navigate_person(db, handle, parent, family_handle)
+                self.navigate_person(db, handle, parent, family_handle, mode=mode)
             button.connect('clicked', activate)
-            outer.pack_start(button, False, False, 0)
+            return button
+        if self.visual['show_individual_root']:
+            individual_button = root_button(_("Set as individual root"), 'single')
+            if info['has_family']:
+                root_buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, homogeneous=True)
+                root_buttons.pack_start(individual_button, True, True, 0)
+                root_buttons.pack_start(root_button(_("Set as family root"), 'family'), True, True, 0)
+                outer.pack_start(root_buttons, False, False, 0)
+            else:
+                outer.pack_start(individual_button, False, False, 0)
+        elif (handle != self.get_active("Person") or
+              (family_handle and family_handle != scene.get('root_family_handle'))):
+            outer.pack_start(root_button(_("Set as CFT root")), False, False, 0)
         popover.add(outer)
-        def closed(widget):
+        def destroyed(widget):
             if zoom.popover is widget:
                 zoom.popover = None
-                widget.destroy()
+                zoom.select_person(None)
+
+        def closed(widget):
+            if zoom.popover is widget:
+                zoom.close_popover()
+
+        def popover_key_press(widget, event):
+            if event.keyval == Gdk.KEY_Escape and zoom.popover is widget:
+                zoom.close_popover()
+                zoom.canvas.grab_focus()
+                return True
+            return False
+
         popover.connect('closed', closed)
+        popover.connect('destroy', destroyed)
+        popover.connect('key-press-event', popover_key_press)
+        zoom.select_person(pid)
         popover.show_all()
         popover.popup()
 
@@ -1157,7 +1288,7 @@ class CFTGramplet(Gramplet):
                         parent=parent if isinstance(parent, Gtk.Window) else None)
 
     def navigate_glyph(self, zoom, target):
-        """Double-click navigation uses the same eligibility as Set as CFT root."""
+        """Double-click navigation preserves the default navigation behavior."""
         scene = self._scene
         db = self.dbstate.db
         if self._disposed or not scene or scene.get('database') is not db or not db.is_open():
@@ -1167,29 +1298,59 @@ class CFTGramplet(Gramplet):
         if handle and db.has_person_handle(handle):
             self.navigate_person(db, handle, zoom.canvas.get_toplevel(), family_handle)
 
+    def _root_options(self, mode=None):
+        if not self.visual['show_individual_root']:
+            mode = None
+        return dict(individual_root=self.visual['show_individual_root'],
+                    parental_family_order=self.visual['parental_family_order'],
+                    force_single=mode == 'single')
+
+    def _current_root_mode(self):
+        context = self._explicit_root
+        if (self.visual['show_individual_root'] and context is not None and context[0] is self.dbstate.db
+                and context[1] == self.get_active("Person")):
+            return context[2]
+        return None
+
     @staticmethod
-    def _can_navigate(db, handle):
+    def _has_own_family(db, person):
+        """Check only this person's own recorded families; stop at the first eligible family."""
+        reader = ScopedReader(db, individual_root=True)
+        return any(person.handle in pair for fh in dict.fromkeys(person.get_family_handle_list())
+                   if (pair := reader.root_pair(fh)) is not None)
+
+    def _can_navigate(self, db, handle, mode=None):
         if not db.has_person_handle(handle):
             return False
-        roots, _ = ScopedReader(db).root_families(db.get_person_from_handle(handle))
+        person = db.get_person_from_handle(handle)
+        if mode == 'family':
+            # The explicit action is not the original parental fallback.
+            return self._has_own_family(db, person)
+        roots, _ = ScopedReader(db, **self._root_options(mode)).root_families(person)
         return bool(roots)
 
-    def navigate_person(self, db, handle, parent=None, family_handle=None):
+    def navigate_person(self, db, handle, parent=None, family_handle=None, mode=None):
         """Navigate only if a root is available; otherwise preserve the current view."""
         if (self._disposed or db is not self.dbstate.db or not db.is_open()
                 or not db.has_person_handle(handle)):
             return
+        if mode is not None and not self.visual['show_individual_root']:
+            return
         same_person = handle == self.get_active("Person")
-        if same_person and (not family_handle or
+        if mode is None and same_person and (not family_handle or
                             family_handle == (self._scene or {}).get('root_family_handle')):
             return
-        if not self._can_navigate(db, handle):
+        if isinstance(family_handle, tuple):
+            family_handle = None
+        if not self._can_navigate(db, handle, mode):
             WarningDialog("CFT", GLib.markup_escape_text(
-                _("Unable to draw a CFT: no partner or parental couple recorded.")),
+                _("Unable to draw a CFT: no eligible root family.")),
                 parent=parent if isinstance(parent, Gtk.Window) else None)
             return
         self._pending_record_view = None
-        self._pending_navigation = (db, handle, family_handle) if family_handle else None
+        self._explicit_root = (db, handle, mode) if mode is not None else None
+        # A mode switch must not retain a different family's old menu selection.
+        self._pending_navigation = (db, handle, family_handle) if family_handle or mode is not None else None
         if same_person:
             self._request_refresh("person")
         else:
@@ -1227,7 +1388,7 @@ class CFTGramplet(Gramplet):
             names = (short_name(row.get('focus_child_name'), row.get('focus_child_name_parts')),)
         else:
             names = tuple(short_name(row.get('nome_' + side), row.get('name_parts_' + side))
-                          for side in ('h', 'm'))
+                          for side in ('h', 'm') if row.get('id_' + side))
         # G counts visible generations (root included), as before.
         return '_'.join((safe(scene.get('tree_name')), *names, f"G{scene['visible_generations']}"))
 
@@ -1497,7 +1658,7 @@ class CFTGramplet(Gramplet):
         """Edit shared visual preferences without modifying genealogy records."""
         dlg = self._dialog(_("CFT — Visual settings"))
         dlg.add_button(_("Restore defaults"), 1).set_tooltip_text(
-            _('Restore visual defaults except interaction hints. Select OK to apply.'))
+            _('Restore numeric visual defaults only. Select OK to apply.'))
         dlg.add_button(_("Cancel"), Gtk.ResponseType.CANCEL).set_tooltip_text(_('Close without applying changes.'))
         dlg.add_button(_("OK"), Gtk.ResponseType.OK).set_tooltip_text(_('Apply and save these settings for all CFT views.'))
         dlg.set_default_response(Gtk.ResponseType.OK)
@@ -1623,7 +1784,8 @@ class CFTGramplet(Gramplet):
             'show_footer': _('Show the source family tree name and the date the visualization was generated.'),
             'show_dates': _('Show the birth and death years inside the individual boxes when available.'),
             'show_ages': _('Show individual ages when the available dates permit their calculation.'),
-            'multiple_marriages': _('Show one tick on the outer edge of the individual box for each other family, following the Gramps family order.'),
+            'multiple_marriages': _('Show a tick for each other family in Gramps order, or for every own family on an individual root.'),
+            'show_individual_root': _('Allow individual roots without children and single-parent family roots. When disabled, use only couple roots and the parental-couple fallback.'),
             'use_gramps_colors': _('Use the gender colors from Gramps. '
                                   'When unchecked, use the CFT colors.'),
             'show_interaction_hints': _('Show the click, zoom and pan hint when hovering over a CFT canvas.'),
@@ -1795,12 +1957,27 @@ class CFTGramplet(Gramplet):
         display_grid.attach(font_label, 0, 3, 1, 1)
         display_grid.attach(font_box, 1, 3, 1, 1)
 
+        order_label = Gtk.Label(label=_('Parental family order'))
+        order_label.set_xalign(0)
+        parent_order = Gtk.ComboBoxText()
+        for key, label in (('biological', _('Biological parents first')),
+                           ('non_biological', _('Non-biological parents first')),
+                           ('gramps', _('Gramps parental family order'))):
+            parent_order.append(key, label)
+        parent_order.set_active_id(self.visual['parental_family_order'])
+        order_tip = _('Choose the first eligible parental family under this ordering at every generation. Families within each relationship category follow the Gramps order.')
+        order_label.set_tooltip_text(order_tip)
+        parent_order.set_tooltip_text(order_tip)
+        display_grid.attach(order_label, 0, 4, 1, 1)
+        display_grid.attach(parent_order, 1, 4, 1, 1)
+
         grid = display_grid
         for row, (key, label) in enumerate((('show_title', _('Show title')), ('show_footer', _('Show tree name and generation date')),
             ('show_dates', _('Show birth and death dates')), ('show_ages', _('Show ages')),
             ('multiple_marriages', _('Show previous and subsequent families')),
+            ('show_individual_root', _('Enable single-person roots')),
             ('use_gramps_colors', _('Use Gramps gender colors')),
-            ('show_interaction_hints', _('Show interaction hints'))), 4):
+            ('show_interaction_hints', _('Show interaction hints'))), 5):
             check = Gtk.CheckButton(label=label)
             check.set_active(self.visual[key])
             check.set_tooltip_text(tips[key])
@@ -1812,17 +1989,13 @@ class CFTGramplet(Gramplet):
                 response = dlg.run()
                 if response == 1:
                     for key, widget in controls.items():
-                        if key == 'show_interaction_hints':
-                            continue  # Preserve the current checkbox, including unsaved edits.
-                        if isinstance(widget, Gtk.CheckButton):
-                            widget.set_active(DEFAULT_OPTIONS[key])
-                        else:
+                        if isinstance(widget, Gtk.SpinButton):
                             widget.set_value(DEFAULT_OPTIONS[key])
-                    span.set_active_id('auto')
-                    chosen_family = ''
-                    use_default.set_active(True)
-                    refresh_font()
-                    annotation.get_buffer().set_text(DEFAULT_OPTIONS['annotation'])
+                    # The time-scale selector combines a numeric value and
+                    # Auto mode. Reset a manual value but preserve that mode.
+                    if span.get_active_id() != 'auto':
+                        span.set_active_id(str(DEFAULT_OPTIONS['couple_time_span']))
+                    # Preserve all non-numeric controls, including unsaved edits.
                     continue
                 if response == Gtk.ResponseType.OK:
                     for widget in controls.values():
@@ -1831,6 +2004,7 @@ class CFTGramplet(Gramplet):
                     chosen_span = span.get_active_id()
                     values = {**self.visual, **{key: widget.get_active() if isinstance(widget, Gtk.CheckButton)
                         else widget.get_value() for key, widget in controls.items()}}
+                    values['parental_family_order'] = parent_order.get_active_id()
                     values['font_family'] = '' if use_default.get_active() else (chosen_family or automatic)
                     values['auto_couple_span'] = chosen_span == 'auto'
                     values['couple_time_span'] = (DEFAULT_OPTIONS['couple_time_span'] if chosen_span == 'auto'
@@ -1957,6 +2131,7 @@ class CFTGramplet(Gramplet):
         self._diagnostic_db = None
         self._pending_record_view = None
         self._pending_navigation = None
+        self._explicit_root = None
         self.cft_results.clear()
         self._root_choices.clear()
         self._root_context = None
@@ -1968,10 +2143,14 @@ class CFTGramplet(Gramplet):
             window.destroy()
         self._invalidate_preview()
         self.root_combo.remove_all()
+        self.root_combo.set_sensitive(False)
         self.draw_button.set_sensitive(False)
         self._show_preview_status(self._empty_message)
 
     def active_changed(self, handle):
+        if self._explicit_root is not None and (self._explicit_root[0] is not self.dbstate.db
+                                                or self._explicit_root[1] != handle):
+            self._explicit_root = None
         navigation = self._pending_navigation
         if navigation is not None and (navigation[0] is not self.dbstate.db or navigation[1] != handle):
             self._pending_navigation = None
@@ -2055,7 +2234,7 @@ class CFTGramplet(Gramplet):
         person = reader.get_person_from_handle(handle)
         fh = self._root_choices[fid]
         chosen, choices = self._run_phase(
-            'root-discovery', ScopedReader(db, metrics).root_selection, person, fh, True)
+            'root-discovery', ScopedReader(db, metrics, **self._root_options(self._current_root_mode())).root_selection, person, fh, True)
         if chosen != fh:
             return
         yield from self._build_scene(db, person, fid, metrics)
@@ -2071,22 +2250,28 @@ class CFTGramplet(Gramplet):
             for fh, family, father, mother in choices:
                 fid = family['id']
                 self._root_choices[fid] = fh
-                self.root_combo.append(fid, f"{fid} | {father} / {mother}")
+                names = " / ".join(name for name in (father, mother) if name)
+                self.root_combo.append(fid, f"{fid} | {names}")
             if not self.root_combo.set_active_id(selected):
                 raise ValueError('Selected family is missing from the root menu.')
+            self.root_combo.set_sensitive(not isinstance(self._root_choices[selected], tuple))
             self._menu_fid = selected
+            db, active_handle = self._root_context
+            active = db.get_person_from_handle(active_handle)
+            self._menu_own_families = set(active.get_family_handle_list()) if active else set()
             self._menu_context = self._root_context
         finally:
             self._building = previous
 
     @staticmethod
-    def _navigation_families(couples, families, root_handle):
-        """Resolve displayed complete pairs to family handles without extra DB reads.
+    def _navigation_families(couples, families, root_handle, people=None, individual_root=False):
+        """Resolve displayed families to family handles without extra DB reads.
 
         Repeated family records for the same partners are merged by the CFT;
-        choose the same chronological representative as preprocessing,
-        independently of the stored root menu order. The selected root retains its exact handle.
-        Partial pairs keep existing navigation.
+        keep the first chronological representative for that pair, independently
+        of the root menu order. The selected root retains its exact handle.
+        In individual-root mode, partial pairs retain their exact recorded
+        parental family when it has only one identified parent.
         """
         by_pair = {}
         for fh, family in families.items():
@@ -2100,15 +2285,24 @@ class CFTGramplet(Gramplet):
             if handles:
                 result[index] = min(handles, key=lambda fh: (
                     marriage_date_key(families[fh]['date']), families[fh]['id'], fh))
+            elif individual_root and any(pair) and not all(pair):
+                target = couples[(index - 1) // 2]
+                child = (people or {}).get(target.get('id_h' if index % 2 else 'id_m'), {})
+                fh = child.get('parent_family_handle')
+                record = families.get(fh, {})
+                if (record.get('father') or None, record.get('mother') or None) == pair:
+                    result[index] = fh
         return result
 
     def _build_scene(self, db, person, fid, metrics=None):
         """Construct only the selected family's ancestry and scene."""
         fh = self._root_choices[fid]
+        root_options = self._root_options(self._current_root_mode())
         started = perf_counter() if metrics is not None else None
         try:
             with self._phase("snapshot"):
-                data = yield from SNAPSHOTS.get_steps(db, person, self.generations + 2, metrics, root_handle=fh)
+                data = yield from SNAPSHOTS.get_steps(db, person, self.generations + 2, metrics, root_handle=fh,
+                                                     **root_options)
             people, families, _warnings, (root_handles, focus_id) = data
         finally:
             if metrics is not None:
@@ -2122,7 +2316,7 @@ class CFTGramplet(Gramplet):
         try:
             couples, others = self._run_phase("preprocess", compute, people, h, m,
                                              self.generations + 2, max_age=self.visual['max_age'],
-                                             root_family_handle=fh)
+                                             root_family_handle=fh, root_child_ids=f.get('root_child_ids'))
         finally:
             if metrics is not None:
                 metrics.preprocessing_seconds += perf_counter() - started
@@ -2137,7 +2331,9 @@ class CFTGramplet(Gramplet):
             'visible_generations': visible, 'reference_year': date.today().year,
             'database': db, 'tree_name': db.get_dbname() or '',
             'root_family_handle': fh,
-            'navigation_families': self._navigation_families(couples, families, fh),
+            'represented_parent_families': represented_parent_families(couples, visible),
+            'navigation_families': self._navigation_families(couples, families, fh, people,
+                root_options['individual_root'] or root_options['force_single']),
             'person_handles': {pid: people[pid]['handle'] for pid in ids if pid in people}}
 
     def main(self):
@@ -2210,9 +2406,10 @@ class CFTGramplet(Gramplet):
         self._building = True
         try:
             self.root_combo.remove_all()
+            self.root_combo.set_sensitive(False)
         finally:
             self._building = False
-        self._empty_message = _("Unable to draw a CFT: no partner or parental couple recorded.")
+        self._empty_message = _("Unable to draw a CFT: no eligible root family.")
         db = self.dbstate.db
         if not db.is_open():
             self._empty_message = _("No family tree open.")
@@ -2237,8 +2434,17 @@ class CFTGramplet(Gramplet):
                 preferred, retained = navigation[2], False
             else:
                 preferred = selected if same_db else None
+                # A formerly own family must not become an implicit partner
+                # choice after an edit. Preserve intentional partner navigation.
+                if retained and preferred in self._menu_own_families:
+                    retained = False
+            # If a record edit removes the last own family, the explicit family
+            # action is no longer available. Restore the enabled automatic mode.
+            if self._current_root_mode() == 'family' and not self._has_own_family(db, person):
+                self._explicit_root = None
+                preferred, retained = None, False
             chosen, choices = self._run_phase(
-                "root-discovery", ScopedReader(db, metrics).root_selection,
+                "root-discovery", ScopedReader(db, metrics, **self._root_options(self._current_root_mode())).root_selection,
                 person, preferred, retained)
             self._root_context = (db, handle)
             if chosen is not None:

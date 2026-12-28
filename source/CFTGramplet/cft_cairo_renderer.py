@@ -39,7 +39,7 @@ except ImportError:  # standalone use outside Gramps
 MALE = '#c9e6ed'
 FEMALE = '#ffa5a5'
 OTHER = '#fcf3d6'
-UNKNOWN = '#ffffff'
+UNKNOWN = '#ebebeb'
 BACKGROUND = '#ffffff'
 CFT_PALETTE = {'male_color': MALE, 'female_color': FEMALE, 'other_color': OTHER, 'unknown_color': UNKNOWN}
 GRAMPS_COLOR_KEYS = {
@@ -51,6 +51,9 @@ GRAMPS_COLOR_KEYS = {
 INK = '#303030'
 STROKE = '#555555'
 UNION_LINE_WEIGHT = .9
+# Reference slot height plus half a slot of whitespace (1.5 slots total).
+MAX_GENERATION_GAP_FACTOR = .5
+METADATA_LINE_PITCH = .050
 ASPECT = 1.618
 LEGEND_ASPECT = 660 / 760
 
@@ -125,7 +128,7 @@ def resolve_font_family(requested='', pango=None, families=None):
 
 # Shared visual preferences; export has a separate font-size setting.
 DEFAULT_OPTIONS = {
-    'font_family': '', 'font_factor': 1.0, 'title_font_factor': 1.3, 'name_length': 25, 'line_factor': 1.0, 'box_width_factor': 1.0,
+    'font_family': '', 'font_factor': 1.0, 'title_font_factor': 1.0, 'name_length': 25, 'line_factor': 1.0, 'box_width_factor': 1.0,
     'long_arrow_offset_x': 0.0, 'long_arrow_offset_y': 0.0,
     'long_return_offset_x': 0.0, 'long_return_offset_y': 0.0,
     'arrow_return_clearance': 1.0, 'arrow_return_vertical_clearance': 1.0,
@@ -134,9 +137,9 @@ DEFAULT_OPTIONS = {
     'annotation': '', 'annotation_anchor_x': 1.5, 'annotation_anchor_y': 25.,
     'annotation_font_factor': 1.0,
     'annotation_width': 30,
-    'multiple_marriages': True, 'show_interaction_hints': True, 'max_age': 95,
+    'multiple_marriages': True, 'show_individual_root': False, 'show_interaction_hints': True, 'max_age': 95,
     'auto_couple_span': True, 'couple_time_span': 100,
-    'use_gramps_colors': False,
+    'use_gramps_colors': False, 'parental_family_order': 'biological',
 }
 
 OPTION_RANGES = {
@@ -167,9 +170,12 @@ def visual_options(raw=None):
     # Existing preferences retain their previous curvature on both link classes.
     if 'long_arrow_curvature' not in raw:
         result['long_arrow_curvature'] = result['arrow_curvature']
-    for key in ('show_title', 'show_footer', 'show_dates', 'show_ages', 'multiple_marriages', 'show_interaction_hints', 'auto_couple_span', 'use_gramps_colors'):
+    for key in ('show_title', 'show_footer', 'show_dates', 'show_ages', 'multiple_marriages', 'show_individual_root', 'show_interaction_hints', 'auto_couple_span', 'use_gramps_colors'):
         if isinstance(raw.get(key), bool):
             result[key] = raw[key]
+    order = raw.get('parental_family_order')
+    if order in ('biological', 'non_biological', 'gramps'):
+        result['parental_family_order'] = order
     family = raw.get('font_family')
     if isinstance(family, str) and len(family) <= 256 and not any(ord(c) < 32 for c in family):
         result['font_family'] = family.strip()
@@ -232,20 +238,25 @@ class Layout:
     box_height: float
     max_children: int
     max_age: int
+    individual_root: bool = False
     box_width_factor: float = 1.0
     generation_width_limits: tuple = ()
 
-    @staticmethod
-    def generation_width_factor(generation):
+    def generation_width_factor(self, generation):
+        # The single root retains the width of one box in its parental pair.
+        if self.individual_root and generation == 0:
+            return 1.35
         return {0: 1.5, 1: 1.35, 2: 1.2}.get(generation, 1.0)
 
     def width_at(self, generation):
         """Adjust generation-specific couple width without changing heights."""
         base = self.box_width * self.generation_width_factor(generation)
-        # Limit each generation independently to preserve its slot clearance.
+        # A single root expands its occupied ancestry half to the full plot.
+        # Generation 1 therefore has one slot, not two.
+        depth = max(0, generation - int(self.individual_root))
         # The slot cap does not reduce the base width; a user-selected factor
         # below 1.0 can explicitly narrow the boxes.
-        available = max(base, .975 / 2 ** generation - .002)
+        available = max(base, .975 / 2 ** depth - .002)
         width = min(base * self.box_width_factor, available)
         if generation < len(self.generation_width_limits):
             width = min(width, self.generation_width_limits[generation])
@@ -273,7 +284,8 @@ def layout_for(rows, n, options=None, reference_year=None):
     if any(r.get('id') != i + 1 for i, r in enumerate(rows)):
         raise ValueError('Non-consecutive binary slots.')
     h = min(.25, .975 / n)
-    w = min(.08, .975 / 2 ** (n - 1) - .002) * (1.4 if n <= 4 else 1.)
+    individual = bool(rows[0].get('individual_root'))
+    w = min(.08, .975 / 2 ** (n - 1 - int(individual)) - .002) * (1.4 if n <= 4 else 1.)
     ys = [.25 if n < 4 else .20 if n == 4 else .15 if n == 5 else .10]
     for g in range(1, n + 1):
         if g == 1:
@@ -285,7 +297,13 @@ def layout_for(rows, n, options=None, reference_year=None):
     for i in range(len(rows)):
         g = (i + 1).bit_length() - 1
         k = i - (2 ** g - 1)
-        pos.append(Position(i, g, (k + .5) / 2 ** g, ys[g]))
+        x = (k + .5) / 2 ** g
+        if individual and g:
+            # Expand only the occupied half of the binary root. The parental
+            # family and all its ancestors follow the ordinary binary layout.
+            root_half = 0 if rows[0].get('id_h') else 1
+            x = 2 * x - root_half
+        pos.append(Position(i, g, x, ys[g]))
     # Preserve the standalone minimum of 10 child positions, but accommodate
     # large sibships at every displayed depth rather than clipping them.
     max_children = max([10] + [int(number(r, 'filhos') or 0) for r in rows])
@@ -299,46 +317,9 @@ def layout_for(rows, n, options=None, reference_year=None):
     opts = visual_options(options)
     if not opts['auto_couple_span']:
         max_age = opts['couple_time_span']
-    # Keep the original box_width as the reference for font, child and ring
-    # sizes. width_at() applies the width factor and limits expansion separately
-    # for each generation.
-    lay = Layout(tuple(pos), w, h, max_children, max_age, opts['box_width_factor'])
-    if n == 3:
-        # Compact the two gaps using actual visible box envelopes, not
-        # nominal generation slots. Keep the temporal scale and centre the
-        # compacted tree within its original vertical extent.
-        year = reference_year if reference_year is not None else date.today().year
-        envelopes = [[], [], []]
-        seen = set()
-        for row, position in zip(rows[:7], lay.positions):
-            key = couple_key(row)
-            if not key or key in seen:
-                continue
-            seen.add(key)
-            bounds = person_box_bounds(row, position, lay, year)
-            if bounds:
-                low = min(b[0] for b in bounds)
-                if number(row, 'filhos'):
-                    low = min(low, position.y - .48 * h)
-                envelopes[position.generation].append((low, max(b[1] for b in bounds)))
-        if all(envelopes):
-            lower_gap = min(b[0] for b in envelopes[1]) - max(b[1] for b in envelopes[0])
-            upper_gap = min(b[0] for b in envelopes[2]) - max(b[1] for b in envelopes[1])
-            # Limit free space to a quarter of the reference box height.
-            # Never shrink an already smaller gap or worsen an overlap.
-            target_gap = .25 * h
-            middle_shift = max(0., lower_gap - target_gap)
-            upper_shift = max(0., upper_gap + middle_shift - target_gap)
-            centre_shift = upper_shift / 2
-            shifts = (centre_shift, centre_shift - middle_shift,
-                      centre_shift - upper_shift, centre_shift - upper_shift)
-            if middle_shift or upper_shift:
-                lay = replace(lay, positions=tuple(
-                    replace(p, y=p.y + shifts[p.generation])
-                    for p in lay.positions))
-    if opts['box_width_factor'] > 1.0:
-        year = reference_year if reference_year is not None else date.today().year
-        lay = limit_cross_generation_widths(rows, lay, n, year)
+    # Preserve the reference font, child and ring sizes.
+    lay = Layout(tuple(pos), w, h, max_children, max_age,
+                 individual_root=individual, box_width_factor=opts['box_width_factor'])
     return lay
 
 
@@ -378,6 +359,10 @@ def limit_cross_generation_widths(rows, lay, n, year):
                     fraction = max(0., min(1., (limit - base[g] - base[h]) / extra))
                     widths[g] = base[g] + extra_g * fraction
                     widths[h] = base[h] + extra_h * fraction
+    if lay.individual_root:
+        # Keep the root box equal to a box in the parental pair even when
+        # only one of these generations reaches a cross-generation limit.
+        widths[0] = widths[1] = min(widths[0], widths[1])
     return replace(lay, generation_width_limits=tuple(widths))
 
 
@@ -394,6 +379,38 @@ def year_text(year, certain, living=False, current_year=None):
     if certain == 'n':
         return '?'
     return {'e': '~', 'a': '<', 'd': '>'}.get(certain, '') + str(int(year))
+
+
+def date_label(p, prefix, year, certain, bounds, size, max_width,
+               living=False, current_year=None):
+    """Preserve both range endpoints, independently of geometric year.
+    
+    Prefer four digits for each year; abbreviate the second year only
+    within the same century if necessary. Fit the resulting range rather
+    than letting ordinary name-style ellipsizing hide its upper bound.
+    Other date labels retain their exact prior rendering.
+    """
+    if not bounds:
+        value = year_text(year, certain, living, current_year)
+        return (prefix + ' ' + value, size) if value else ('', size)
+    first, last = map(int, bounds)
+    full = f'{prefix} {first}–{last}'
+    limit = max_width * .98  # Pango rounds its logical width to pixels.
+    if p.text_fits(full, size, limit):
+        return full, size
+    compact = full
+    if 1000 <= first <= 9999 and first != last and first // 100 == last // 100:
+        compact = f'{prefix} {first}–{last % 100:02d}'
+    if p.text_fits(compact, size, limit):
+        return compact, size
+    # A narrow slot or cross-century range may still need a smaller font.
+    # Measure with the actual renderer; never remove a recorded endpoint.
+    for _ in range(32):
+        width = p.text_width(compact, size)
+        if width <= limit:
+            break
+        size *= min(.90, .98 * limit / max(width, 1e-12))
+    return compact, size
 
 
 # Common particles embedded in legacy, unstructured name fields.
@@ -1046,7 +1063,7 @@ class PreparedText(NamedTuple):
 class Painter:
     """Draw normalized CFT glyphs and optionally collect their hit regions."""
 
-    def __init__(self, cr, width, height, pango=None, options=None, dot_scale=1.0, hit_regions=None, hit_offset=(0, 0), line_scale=1.0, hit_clip=None, font_family=None):
+    def __init__(self, cr, width, height, pango=None, options=None, dot_scale=1.0, hit_regions=None, hit_offset=(0, 0), line_scale=1.0, hit_clip=None, font_family=None, selected_person_id=None):
         self.cr = cr
         self.w = width
         self.h = height
@@ -1054,6 +1071,7 @@ class Painter:
         self.scale = width / 1600
         self.dot_scale = dot_scale
         self.line_scale = line_scale
+        self.selected_person_id = selected_person_id
         self.options = visual_options(options)
         self.options.update(gender_palette(self.options['use_gramps_colors']))
         self.font_family = font_family or resolve_font_family(self.options['font_family'], pango)
@@ -1087,6 +1105,10 @@ class Painter:
     def color(self, c, alpha=1):
         self.cr.set_source_rgba(*rgb(c), alpha)
 
+    def outline_factor(self, person_id):
+        """Double only the outline of each glyph of the inspected person."""
+        return 2.0 if person_id and person_id == self.selected_person_id else 1.0
+
     def stroke_width(self, lw=1):
         """Use a common scale for all outlines and union strokes."""
         return lw * self.scale * self.options['line_factor'] * self.line_scale
@@ -1099,7 +1121,35 @@ class Painter:
         self.cr.stroke()
         self.cr.set_dash([])
 
-    def rect(self, x, y, w, h, fill, dashed=False, rounded=False, lw=.85):
+    def hatch(self):
+        """Overlay diagonal strokes clipped to the current filled glyph path."""
+        cr = self.cr
+        path = cr.copy_path()
+        x1, y1, x2, y2 = cr.path_extents()
+        if x2 <= x1 or y2 <= y1:
+            return
+        step = max(3.2 * self.scale, min(x2 - x1, y2 - y1) * .35)
+        cr.save()
+        try:
+            cr.clip()
+            cr.new_path()
+            # Lines at 45 degrees in device-independent canvas coordinates.
+            h = y2 - y1
+            x = x1 - h + step * .5
+            while x < x2:
+                cr.move_to(x, y2)
+                cr.line_to(x + h, y1)
+                x += step
+            self.color(STROKE, .66)
+            cr.set_line_width(min(self.stroke_width(.55), step * .3))
+            cr.set_dash([])
+            cr.stroke()
+        finally:
+            cr.restore()
+            cr.new_path()
+            cr.append_path(path)
+
+    def rect(self, x, y, w, h, fill, dashed=False, rounded=False, lw=.85, hatched=False):
         if h <= 0 or w <= 0:
             return
         cr = self.cr
@@ -1115,6 +1165,8 @@ class Painter:
             cr.rectangle(X, Y, W, H)
         self.color(fill)
         cr.fill_preserve()
+        if hatched:
+            self.hatch()
         self.stroke(lw=lw, dashed=dashed)
 
     def line(self, points, lw=.9, dashed=False):
@@ -1147,7 +1199,7 @@ class Painter:
             self.color(STROKE)
             cr.fill()
 
-    def _rounded_polygon(self, vertices, fill, lw=.8, trim_factor=.08):
+    def _rounded_polygon(self, vertices, fill, lw=.8, trim_factor=.08, hatched=False):
         """Draw a subtly rounded polygon from canvas-space vertices."""
         cr = self.cr
         if len(vertices) < 3:
@@ -1176,13 +1228,16 @@ class Painter:
         self.color(fill)
         if lw > 0:
             cr.fill_preserve()
+            if hatched:
+                self.hatch()
             self.stroke(lw=lw)
         else:
             cr.fill()
 
-    def triangle(self, points, fill, lw=.8):
+    def triangle(self, points, fill, lw=.8, hatched=False):
         """Soften child-symbol vertices without changing their nominal geometry."""
-        self._rounded_polygon([self.xy(*point) for point in points], fill, lw=lw, trim_factor=.08)
+        self._rounded_polygon([self.xy(*point) for point in points], fill, lw=lw,
+                              trim_factor=.08, hatched=hatched)
 
     def circle(self, x, y, r, fill):
         cr = self.cr
@@ -1287,26 +1342,18 @@ class Painter:
         if s:
             self.draw_prepared(x, y, self.prepare_text(s, size, align, max_width))
 
-    def arrow(self, points, arrival_side=None, target_size=None, kind=LEGEND, owners=None, controls=None):
+    def arrow(self, points, arrival_side=None, target_size=None, kind=LEGEND, owners=None, controls=None, dashed=False):
         """Draw a Bézier connector and an independently scaled arrowhead."""
         cr = self.cr
         a, b = self.xy(*points[0]), self.xy(*points[-1])
         if controls is None:
             controls = connector_controls(points, self.options, arrival_side, target_size, kind)
-        if owners is not None and self.label_bounds is not None:
+        if owners is not None and self.label_bounds is not None and arrival_side != 'top':
             controls = avoid_intermediate_labels(points, controls, arrival_side, kind,
                                                   self.options, self.label_bounds, *owners)
         controls = apply_long_offsets(points, controls, arrival_side, kind,
                                               target_size, self.options)
         c1, c2 = (self.xy(*point) for point in controls)
-        cr.save()
-        cr.new_path()
-        cr.move_to(*a)
-        cr.curve_to(*c1, *c2, *b)
-        cr.set_line_cap(1)
-        cr.set_line_join(1)
-        self.stroke(lw=.8)
-        cr.restore()
         dx, dy = b[0] - c2[0], b[1] - c2[1]
         if kind == LONG and c2 == b:
             # When the arrival handle collapses, P1 gives the limiting tangent.
@@ -1321,6 +1368,19 @@ class Painter:
         half = 1.8 * head_scale
         left = (b[0] - ux * length - uy * half, b[1] - uy * length + ux * half)
         right = (b[0] - ux * length + uy * half, b[1] - uy * length - ux * half)
+        # For a root entered from above, let the curve meet the centre of the
+        # arrowhead base instead of its tip. This preserves the clean vertical
+        # arrival while avoiding the visual impression that the Bézier joins at
+        # the vertex of the triangle.
+        shaft_end = ((left[0] + right[0]) / 2, (left[1] + right[1]) / 2) if arrival_side == 'top' else b
+        cr.save()
+        cr.new_path()
+        cr.move_to(*a)
+        cr.curve_to(*c1, *c2, *shaft_end)
+        cr.set_line_cap(1)
+        cr.set_line_join(1)
+        self.stroke(lw=.8, dashed=dashed)
+        cr.restore()
         self._rounded_polygon([b, left, right], STROKE, lw=0, trim_factor=.12)
 
 
@@ -1456,6 +1516,79 @@ def align_name_blocks(pair, gap, max_shift):
             return
 
 
+def clear_names_above_union(pair, gap, half_stroke):
+    """Raise intact name blocks to leave more ink clearance above the union.
+
+    Limit the displacement to the current free interval of every line.
+    Keep aligned partner names aligned; never move dates or resize text.
+    """
+    eligible = [person for person in pair if person['name_dist']]
+    groups = ([eligible] if len(eligible) == 2 and
+              eligible[0]['name_dist'] == eligible[1]['name_dist']
+              else [[person] for person in eligible])
+    for group in groups:
+        wanted, available = [], []
+        for person in group:
+            positions = person['name_dist']
+            extents = person['name_extents']
+            # Prefer a modest visual gap in addition to the actual stroke.
+            clearance = half_stroke + .28 * sum(extents[0])
+            wanted.append(max(0., clearance - (positions[0] - extents[0][0])))
+            room = float('inf')
+            for pos, extent, obstacles in zip(positions, extents, person['name_bands']):
+                top = pos + extent[1]
+                limit = person['name_upper'] - gap
+                for a, _b in obstacles:
+                    if a >= top + gap - 1e-12:
+                        limit = min(limit, a - gap)
+                room = min(room, limit - top)
+            available.append(max(0., room))
+        shift = min(max(wanted), min(available))
+        if shift > 1e-12:
+            for person in group:
+                person['name_dist'] = [pos + shift for pos in person['name_dist']]
+
+
+def name_gap_extra(lower_ink, upper_ink, separation):
+    """Additional baseline separation for a modest measured ink-to-ink gap.
+
+    Extents are ordered from lower to upper (or, equivalently, from the
+    first to the second line in the direction of placement).
+    """
+    clearance = .20 * max(sum(lower_ink), sum(upper_ink))
+    return max(0., lower_ink[1] + upper_ink[0] + clearance - separation)
+
+
+def expand_couple_name_spacing(pair, gap):
+    """Move only the upper name line, preserving dates and local clearances.
+
+    Do not relocate names to another free interval or above the box to gain
+    additional spacing. Keep aligned two-line names aligned when possible.
+    """
+    eligible = [person for person in pair if len(person['name_dist'] or ()) == 2]
+    groups = ([eligible] if len(eligible) == 2 and
+              eligible[0]['name_dist'] == eligible[1]['name_dist']
+              else [[person] for person in eligible])
+    for group in groups:
+        wanted, available = [], []
+        for person in group:
+            lower, upper = person['name_dist']
+            first, second = person['name_extents']
+            wanted.append(name_gap_extra(first, second, upper - lower))
+            # The top of the upper line must remain below both the box edge
+            # and every obstacle ahead of its existing ink envelope.
+            limit = person['name_upper'] - second[1] - gap
+            for a, _b in person['name_bands'][1]:
+                if a >= upper + second[1] + gap - 1e-12:
+                    limit = min(limit, a - second[1] - gap)
+            available.append(max(0., limit - upper))
+        extra = min(max(wanted), min(available))
+        if extra > 1e-12:
+            for person in group:
+                bottom, top = person['name_dist']
+                person['name_dist'] = [bottom, top + extra]
+
+
 def place_couple_metadata(pair, h, gap, my, child_bands, circles, xgap):
     """Place at most three semantic rows, jointly, without a layout search.
 
@@ -1464,7 +1597,7 @@ def place_couple_metadata(pair, h, gap, my, child_bands, circles, xgap):
     Align corresponding rows if a small downward shift is safe for both.
     Only an age displaced by children gets two optional horizontal anchors.
     """
-    pitch = .040 * h
+    pitch = METADATA_LINE_PITCH * h
     align_limit = pitch
     for person in pair:
         person['placed'] = []
@@ -1480,7 +1613,8 @@ def place_couple_metadata(pair, h, gap, my, child_bands, circles, xgap):
             compact = lower
             if person['placed']:
                 prev, _, prev_label, prev_ideal = person['placed'][-1]
-                separation = prev_label.below + label.above + .15 * gap
+                ink_height = max(prev_label.above + prev_label.below, label.above + label.below)
+                separation = prev_label.below + label.above + max(.15 * gap, .22 * ink_height)
                 compact = max(lower, prev + separation)
                 lower = max(compact, prev + ideal - prev_ideal)
             pos = clear_label_position(lower, extent, blocked, gap)
@@ -1580,7 +1714,7 @@ def undated_box_bounds(base, life, marriage_y, h):
 
 
 def has_known_parent(row, side):
-    """The snapshot records known biological parents even beyond the visible tree."""
+    """The snapshot records known parents even beyond the visible tree."""
     return bool(row.get('id_' + side) and
                 (row.get('pai_' + side) or row.get('mae_' + side)))
 
@@ -1601,6 +1735,87 @@ def ancestry_marker(p, x, top, couple_width, scale=1.0, equilateral=False):
                 (x, base + height)], '#808080', lw=0)
 
 
+def draw_individual_labels(p, person_id, x, low, high, w, h, fs, name_lines,
+                           meta_lines, child_bands, gap):
+    """Place the complete single-root label block inside, or below, its box.
+
+    Without a union level there is no reason to split names and metadata.
+    Use actual ink extents, preserve the lifespan height, and never place
+    a name above the box or on top of the incoming connector.
+    """
+    specs = [(x, text, fs, 'center', w * .46) for text in name_lines]
+    specs.extend((x - w * .195 if align == 'left' else x, text, size,
+                  align, w * (.42 if align == 'left' else .46))
+                 for _, align, text, size in meta_lines)
+    if not specs:
+        return
+    def prepare(scale):
+        return [(mx, p.prepare_text(text, size * scale, align, max_width))
+                for mx, text, size, align, max_width in specs]
+    # The name and metadata form two visual groups, even without a union
+    # line. Match the usual couple's .078*h transition instead of treating
+    # the first date as just another name line. Reserve an ink-to-ink gap
+    # at this boundary even if the fitter has to compact the block.
+    boundary = len(name_lines) if name_lines and meta_lines else None
+    ideal = [(.04 + .045 * j + (.033 + (METADATA_LINE_PITCH - .045) * (j - boundary)
+                              if boundary is not None and j >= boundary else 0.)) * h
+             for j in range(len(specs))]
+
+    def measured_extents(labels, scale):
+        extents = [(label.above, label.below) for _, label in labels]
+        # Preserve readable separation of consecutive metadata rows even in
+        # the compact fallback, without changing the name-line pitch.
+        if boundary is not None:
+            for i in range(boundary, len(extents) - 1):
+                above, below = extents[i]
+                extents[i] = (above, below + .22 * max(sum(extents[i]), sum(extents[i + 1])))
+            above, below = extents[boundary - 1]
+            extents[boundary - 1] = (above, below + .020 * h * scale)
+        return extents
+
+    labels = prepare(1.)
+    extents = measured_extents(labels, 1.)
+    height = high - low
+    distances = fit_label_block(ideal, extents, 0., height, (), gap)
+    origin = high
+    if distances is not None:
+        # Centre the measured block in the available lifespan rectangle.
+        start = distances[0] - extents[0][0]
+        end = distances[-1] + extents[-1][1]
+        centre = (height - start - end) / 2
+        distances = [d + centre for d in distances]
+    else:
+        # Keep names, dates and age together below the box and any children.
+        origin = min([low] + [band[2] for band in child_bands])
+        available = max(0., origin - .006)
+        distances = fit_label_block(ideal, extents, 0., available, (), gap)
+        # Very deep trees or large fonts can leave little bottom margin.
+        # Compact first; shrink only this fallback block if strictly needed.
+        scale = 1.
+        while distances is None and scale > .10:
+            scale *= .90
+            labels = prepare(scale)
+            extents = measured_extents(labels, scale)
+            distances = fit_label_block([v * scale for v in ideal], extents,
+                                        0., available, (), gap * scale)
+        if distances is None:
+            distances = label_block(ideal, extents, 0., float('inf'), gap, compact=True)
+    if len(name_lines) == 2:
+        first, second = [(label.above, label.below) for _, label in labels[:2]]
+        extra = name_gap_extra(first, second, distances[1] - distances[0])
+        # Do not push the name outside the fitted block's allowed region.
+        # In a scaled below-box fallback the actual labels are smaller, but
+        # deliberately retain the original margin if possible.
+        room = max(0., distances[0] - first[0] - gap)
+        distances[0] -= min(extra, room)
+    for j, (d, (mx, label)) in enumerate(zip(distances, labels)):
+        yy = origin - d
+        p.draw_prepared(mx, yy, label)
+        if j < len(name_lines):
+            p.target(person_id, mx + label.left, yy - label.below,
+                     label.right - label.left, label.above + label.below, 'label')
+
+
 def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_generation=False):
     """Draw a couple and its children, or compute anchors for a hidden slot.
 
@@ -1609,6 +1824,10 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
     repetitions still supply geometry for the connector pass.
     """
     x0 = x - w / 2
+    if row.get('individual_root'):
+        # Centre the actual individual box, retaining the usual half-width.
+        # Child glyphs already use the central coordinate x.
+        x0 += w / 4 if row.get('id_h') else -w / 4
     y0 = y - h / 2
     life = .9 * h
     tri = .02 * h
@@ -1639,6 +1858,7 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
     child_bands = []
     child_pad = p.stroke_width(.85) / (2 * p.w) if visible else 0.
     ids = row.get('child_ids', [])
+    biological = row.get('child_biological', ())
     focus_id = row.get('focus_child_id') if generation == 0 else None
     focus_index = ids.index(focus_id) if focus_id and focus_id in ids else None
     if row.get('id_h') or row.get('id_m'):
@@ -1655,21 +1875,26 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
                 continue
             width, height, triangle = cw * scale, strip * scale, tri * scale
             bottom = base - height - triangle
-            if j < len(ids):
-                p.target(ids[j], cx - width / 2, bottom, width, height + triangle, 'child')
+            child_id = ids[j] if j < len(ids) else None
+            if child_id:
+                p.target(child_id, cx - width / 2, bottom, width, height + triangle, 'child')
+            outline = p.outline_factor(child_id)
             st = statuses[j].lower() if j < len(statuses) else 'n'
             sex = genders[j].upper() if j < len(genders) else 'U'
             color = person_color(p.options, sex)
+            hatched = j < len(biological) and not biological[j]
             if st in CHILD_BAR_FRACTIONS:
                 bh = height * CHILD_BAR_FRACTIONS[st]
-                p.rect(cx - width / 2, base - bh, width, bh, color, rounded=True, lw=.85 * scale)
+                p.rect(cx - width / 2, base - bh, width, bh, color, rounded=True,
+                       lw=.85 * scale * outline, hatched=hatched)
             else:
                 glyph_bottom = base - height * .33
-                p.triangle([(cx - width / 2, glyph_bottom), (cx - width / 2, base), (cx + width / 2, base)], color, lw=.8 * scale)
+                p.triangle([(cx - width / 2, glyph_bottom), (cx - width / 2, base), (cx + width / 2, base)],
+                           color, lw=.8 * scale * outline, hatched=hatched)
             if st in ('a', 'g'):
-                p.triangle([(cx, bottom), (cx + width / 2, bottom + triangle), (cx - width / 2, bottom + triangle)], color, lw=.8 * scale)
+                p.triangle([(cx, bottom), (cx + width / 2, bottom + triangle), (cx - width / 2, bottom + triangle)], color, lw=.8 * scale * outline)
             elif st == 'c':
-                p.triangle([(cx, bottom + triangle), (cx + width / 2, bottom), (cx - width / 2, bottom)], color, lw=.8 * scale)
+                p.triangle([(cx, bottom + triangle), (cx + width / 2, bottom), (cx - width / 2, bottom)], color, lw=.8 * scale * outline)
             # Reserve the actual drawn rectangle/triangle envelope, not the
             # maximum sibling height across the entire strip.
             glyph_low = (bottom if st in ('a', 'g', 'c') else
@@ -1725,16 +1950,17 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
             continue
         birth, last = births[i], ends[i]
         xx = x0 + i * w / 2
+        outline = p.outline_factor(row['id_' + side])
         if birth is None or last is None:
             low, high = undated_box_bounds(base, life, my, h)
             box_bounds[side] = (low, high)
             p.target(row['id_' + side], xx, low, w / 2, high - low, 'person')
-            p.rect(xx, low, w / 2, high - low, '#ffffff', dashed=True, rounded=True)
+            p.rect(xx, low, w / 2, high - low, '#ffffff', dashed=True, rounded=True, lw=.85 * outline)
         else:
             low, high = ordinate(last), ordinate(birth)
             box_bounds[side] = (low, high)
             p.target(row['id_' + side], xx, low, w / 2, max(high - low, .001), 'person')
-            p.rect(xx, low, w / 2, max(high - low, .001), color, rounded=True)
+            p.rect(xx, low, w / 2, max(high - low, .001), color, rounded=True, lw=.85 * outline)
             if row.get('nasc_' + side + '_c') == 'n':
                 p.dots(xx + w * .05, xx + w * .45, high)
             living = row.get('vivo_h' if side == 'h' else 'viva_m') == 'Y'
@@ -1775,6 +2001,14 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
                 after = max(0, total - before - int(has))
             edge = x0 if side == 'h' else x0 + w
             inward = 1 if side == 'h' else -1
+            if row.get('individual_only') and side in box_bounds:
+                low, high = box_bounds[side]
+                count = before + after
+                spacing = min(.025 * h, max(0., high - low) / (count + 1))
+                for index in range(count):
+                    yy = (high + low) / 2 + ((count - 1) / 2 - index) * spacing
+                    p.line([(edge, yy), (edge + inward * w * .025, yy)])
+                continue
             for offset in range(1, before + 1):
                 yy = my + offset * .025 * h
                 p.line([(edge, yy), (edge + inward * w * .025, yy)])
@@ -1860,22 +2094,27 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
         bc = row.get('nasc_' + side + '_c')
         ec = row.get('last_' + side + '_c')
         living = row.get('vivo_h' if side == 'h' else 'viva_m') == 'Y'
-        bt = year_text(birth, bc)
-        dt = year_text(ending, ec, living, year)
         meta_lines = []
-        if bt and p.options['show_dates']:
-            meta_lines.append((0, 'left', _('b.') + ' ' + bt, ds))
-        if dt and p.options['show_dates']:
-            meta_lines.append((1, 'left', _('d.') + ' ' + dt, ds))
+        if p.options['show_dates']:
+            bt, bs = date_label(p, _('b.'), birth, bc, row.get('nasc_' + side + '_range'), ds, w * .42)
+            dt, dsize = date_label(p, _('d.'), ending, ec, row.get('last_' + side + '_range'), ds, w * .42, living, year)
+            if bt:
+                meta_lines.append((0, 'left', bt, bs))
+            if dt:
+                meta_lines.append((1, 'left', dt, dsize))
         if (p.options['show_ages'] and birth is not None and ending is not None and bc in ('s', 'e', 'c')
                 and (ec in ('s', 'e') or living)):
             mark = '~' if bc == 'e' or ec == 'e' else ''
             meta_lines.append((2, 'center', f'({mark}{int(ending-birth)})', ds * .89))
+        if row.get('individual_root'):
+            draw_individual_labels(p, row['id_' + side], xx, low, high, w, h,
+                                   fs, name_lines, meta_lines, child_bands, gap)
+            return Geometry(my, anchors, child_bottom)
         meta = {}
         for j, (kind, align, text, size) in enumerate(meta_lines):
             mx = xx - w * .195 if align == 'left' else xx
             label = p.prepare_text(text, size, align, w * (.42 if align == 'left' else .46))
-            meta[kind] = (mx, label, (.042 + .040 * j) * h,
+            meta[kind] = (mx, label, (.042 + METADATA_LINE_PITCH * j) * h,
                           label_obstacles(mx, label, bands, my, -1, circles))
         # A tiny outward movement of BOTH date anchors can avoid a ring
         # without wasting an entire row or breaking their left alignment.
@@ -1904,8 +2143,11 @@ def couple(p, row, x, y, w, h, layout, year, visible=True, generation=None, top_
                                        label_obstacles(mx, label, bands, my, -1, circles))
         pair.append(dict(side=side, xx=xx, left=left, right=right, bands=bands,
                          names=names, name_dist=name_dist, name_extents=name_extents,
-                         name_bands=name_bands, meta=meta))
+                         name_bands=name_bands, name_upper=high - my, meta=meta))
     align_name_blocks(pair, gap, .025 * h)
+    if known_wedding:
+        clear_names_above_union(pair, gap, p.stroke_width(UNION_LINE_WEIGHT) / (2 * p.h))
+    expand_couple_name_spacing(pair, gap)
     place_couple_metadata(pair, h, gap, my, child_bands, circles, gap * p.h / p.w)
     for person in pair:
         shift_dates_right(person, w, my, circles, gap, gap * p.h / p.w)
@@ -1975,6 +2217,9 @@ def root_title(row):
     if row.get('focus_child_id'):
         return _('CFT for {person}').format(
             person=name(row.get('focus_child_name'), row.get('focus_child_name_parts')))
+    if row.get('individual_root'):
+        side = 'h' if row.get('id_h') else 'm'
+        return _('CFT for {person}').format(person=name(row.get('nome_' + side), row.get('name_parts_' + side)))
     return _('CFT for {husband} and {wife}').format(
         husband=name(row.get('nome_h'), row.get('name_parts_h')),
         wife=name(row.get('nome_m'), row.get('name_parts_m')))
@@ -2044,6 +2289,7 @@ class Connector:
     kind: str
     owners: tuple
     controls: tuple
+    dashed: bool = False
 
 
 def tree_geometry(rows, lay, visible, year, options):
@@ -2079,6 +2325,7 @@ def tree_geometry(rows, lay, visible, year, options):
         # Identify the actual descendant by ID, not by recorded gender.
         # Repeated pairs may lead to different children in different slots.
         target_id = rows[target]['id_' + side]
+        dashed = not rows[target].get('parent_biological_' + side, True)
         matches = [j for j, pid in enumerate(row.get('child_ids', [])) if pid == target_id]
         # Never draw a speculative connection from an incorrect child.
         if len(matches) != 1 or matches[0] not in geo[i].anchors:
@@ -2089,13 +2336,35 @@ def tree_geometry(rows, lay, visible, year, options):
         done.add(edge)
         cx = geo[i].anchors[matches[0]] + lay.positions[source].x - pos.x
         destpos = lay.positions[target_display]
+        if rows[target_display].get('individual_root'):
+            # The root is centred: enter the top of its single box, not a
+            # marriage ordinate on its side. A vertical terminal tangent
+            # gives the arrowhead the same alignment as the root sketch.
+            high = person_box_bounds(rows[target_display], destpos, lay, year)[0][1]
+            # Leave from the actual glyph, not the reserved triangle area.
+            # A child who died in infancy retains the reduced bar.
+            source_row = rows[source]
+            child_index = source_row['child_ids'].index(target_id)
+            status = source_row['status'][child_index].lower()
+            h = lay.box_height
+            if status in ('a', 'g', 'c'):
+                departure = geo[source].base
+            else:
+                fraction = CHILD_BAR_FRACTIONS.get(status, .33 / 2)
+                departure = geo[source].base + .08 * h - .06 * h * fraction
+            start, end = (cx, departure), (destpos.x, high)
+            gap = start[1] - end[1]
+            controls = ((start[0], start[1] - gap / 3), (end[0], end[1] + max(abs(gap) / 3, .003)))
+            size = (lay.width_at(destpos.generation), lay.box_height)
+            edges.append(Connector((start, end), 'top', size, NORMAL_DIRECT, (source, target_display), controls, dashed))
+            continue
         dx = destpos.x + (-1 if side == 'h' else 1) * lay.width_at(destpos.generation) / 2
         start, end = (cx, geo[source].base), (dx, geo[target_display].marriage_y)
         size = (lay.width_at(destpos.generation), lay.box_height)
         kind = connector_class(start, end, side, size, source, target_display)
         points = long_route(start, end, side, i + 1) if kind in (LONG, SAME_LEVEL) else (start, end)
         controls = connector_controls(points, options, side, size, kind)
-        edges.append(Connector(tuple(points), side, size, kind, (source, target_display), controls))
+        edges.append(Connector(tuple(points), side, size, kind, (source, target_display), controls, dashed))
     return drawn, edges
 
 
@@ -2253,7 +2522,132 @@ def fit_preview_title(p, title, size, max_width=.96):
     return size, False
 
 
-def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True, hit_regions=None):
+def generation_envelopes(rows, lay, n, year):
+    """Return each visible generation's occupied vertical extent relative to its slot.
+
+    Use canonical couples only; include child strips and ancestry markers.
+    The local offsets remain valid when the complete generation is translated.
+    """
+    extents = {}
+    seen = set()
+    for row, pos in zip(rows[:2 ** n - 1], lay.positions):
+        key = couple_key(row)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        local = replace(pos, y=0.)
+        bounds = person_box_bounds(row, local, lay, year)
+        if not bounds:
+            continue
+        low = min(a for a, _ in bounds)
+        high = max(b for _, b in bounds)
+        if number(row, 'filhos'):
+            low = min(low, -.48 * lay.box_height)
+        if pos.generation == n - 1 and any(has_known_parent(row, side) for side in ('h', 'm')):
+            high += 1.14 * ancestry_marker_size(lay.width_at(pos.generation))
+        old = extents.get(pos.generation)
+        extents[pos.generation] = (min(low, old[0]), max(high, old[1])) if old else (low, high)
+    return extents
+
+
+def root_ink_envelope(cr, rows, lay, n, year, w, h, pango, opts, family):
+    """Measure root labels and child captions without constraining their lower margin."""
+    import cairo
+    surface = cairo.RecordingSurface(cairo.CONTENT_COLOR_ALPHA, None)
+    measure = cairo.Context(surface)
+    measure.set_font_options(cr.get_font_options())
+    painter = Painter(measure, w, h, pango, opts, dot_scale=.42,
+                      line_scale=generation_line_scale(n - 1), font_family=family)
+    # A temporary middle-of-page origin lets the existing individual-root
+    # fallback place its complete name/date block before we budget space.
+    couple(painter, rows[0], lay.positions[0].x, .5, lay.width_at(0),
+           lay.box_height, lay, year, generation=0)
+    _, ink_y, _, ink_height = surface.ink_extents()
+    return .5 - (ink_y + ink_height) / h, .5 - ink_y / h
+
+
+def spread_generations(cr, rows, lay, n, year, w, h, pango, opts, family, available_top):
+    """Fit the occupied generations between fixed outer margins.
+
+    First budget a shared reference box height at the automatic lifespan
+    scale. A larger manual span then shortens the boxes without reclaiming
+    that space for the boxes themselves: the gaps grow instead.
+    """
+    bottom = .055
+    # Short boxes can have two name lines above them. Reserve enough space
+    # at the top even with larger user-selected fonts or a shallow export.
+    fs = min(14., max(2.6, lay.box_width * 1600 * .092)) * opts['font_factor']
+    top_clearance = max(.030, 2.7 * fs * (w / 1600) / h)
+    top = available_top - top_clearance
+    capacity = max(.10, top - bottom)
+    nominal = lay.box_height
+    # Same reference lifespan calculation as layout_for, independent of the
+    # selected manual span. Do not let manual spans enlarge the reference height.
+    ages = [d - b for row in rows for side in ('h', 'm')
+            if (b := number(row, 'nasc_' + side)) is not None
+            and (d := number(row, 'last_' + side)) is not None]
+    auto_span = max(100, 10 * math.ceil(max(ages, default=100) / 10))
+    ref = replace(lay, max_age=min(auto_span, lay.max_age))
+    ref_bounds = generation_envelopes(rows, ref, n, year)
+    count = len(ref_bounds)
+    if not count:
+        return lay
+    min_gap = .035 if n <= 4 else .025
+    occupied = sum(hi - lo for lo, hi in ref_bounds.values())
+    if count > 1 and occupied > 0.:
+        box_budget = max(.10, capacity - (count - 1) * min_gap)
+        lay = replace(lay, box_height=nominal * min(1., box_budget / occupied))
+
+    # Root labels may extend below short lifespan boxes. Measure actual ink
+    # rather than clipping or borrowing from the database/date footer.
+    extents = generation_envelopes(rows, lay, n, year)
+    if 0 in extents:
+        lo, hi = root_ink_envelope(cr, rows, lay, n, year, w, h, pango, opts, family)
+        extents[0] = (min(lo, extents[0][0]), max(hi, extents[0][1]))
+    occupied = sum(hi - lo for lo, hi in extents.values())
+    # If outlying dates or root labels exhausted the gap budget, shrink the
+    # common reference box height modestly, then recompute the envelopes.
+    if count > 1 and occupied > capacity - (count - 1) * .012:
+        scale = max(.65, (capacity - (count - 1) * .012) / occupied)
+        lay = replace(lay, box_height=lay.box_height * scale)
+        extents = generation_envelopes(rows, lay, n, year)
+        if 0 in extents:
+            lo, hi = root_ink_envelope(cr, rows, lay, n, year, w, h, pango, opts, family)
+            extents[0] = (min(lo, extents[0][0]), max(hi, extents[0][1]))
+        occupied = sum(hi - lo for lo, hi in extents.values())
+    generations = sorted(extents)
+    # Limit whitespace between actual occupied generation envelopes. A
+    # full reference-height generation plus the maximum whitespace spans
+    # 1.5 reference heights; do not stretch sparse trees to both margins.
+    gap = min(MAX_GENERATION_GAP_FACTOR * lay.box_height,
+              max(.012, (capacity - occupied) / (count - 1))) if count > 1 else 0.
+    heights = {}
+    unused = max(0., capacity - occupied - (count - 1) * gap)
+    y = bottom + unused / 2
+    for g in generations:
+        lo, hi = extents[g]
+        heights[g] = y - lo
+        y += hi - lo + gap
+    # Keep hidden/auxiliary binary slots valid; interpolate the few missing
+    # intermediate generations, extrapolate beyond the last visible one.
+    def ordinate(g):
+        if g in heights:
+            return heights[g]
+        prior = max((i for i in generations if i < g), default=None)
+        following = min((i for i in generations if i > g), default=None)
+        if prior is not None and following is not None:
+            return heights[prior] + (heights[following] - heights[prior]) * (g - prior) / (following - prior)
+        if prior is not None:
+            return heights[prior] + (g - prior) * lay.box_height
+        return heights[following] - (following - g) * lay.box_height
+    lay = replace(lay, positions=tuple(replace(pos, y=ordinate(pos.generation))
+                                       for pos in lay.positions))
+    if opts['box_width_factor'] > 1.:
+        lay = limit_cross_generation_widths(rows, lay, n, year)
+    return lay
+
+
+def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True, hit_regions=None, selected_person_id=None):
     """Render directly onto a GTK Cairo context (or a test image surface)."""
     if width <= 0 or height <= 0:
         return
@@ -2278,7 +2672,8 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
         family = resolve_font_family(opts['font_family'], pango)
         title_painter = Painter(cr, w, h, pango, opts, font_family=family)
         title = root_title(rows[0])
-        title_size = min(16 * opts['title_font_factor'], .10 * h / title_painter.scale)
+        # Factor 1.0 is the established title size (formerly 16 × 1.3).
+        title_size = min(20.8 * opts['title_font_factor'], .10 * h / title_painter.scale)
         if opts['show_title']:
             title_size, title_fits = fit_preview_title(title_painter, title, title_size)
             title_px = title_size * title_painter.scale
@@ -2286,18 +2681,13 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
         else:
             band = 0.
         available_top = max(.01, 1 - band / h)
+        lay = spread_generations(cr, rows, lay, n, year, w, h, pango, opts, family, available_top)
         extent = tree_top(rows, lay, visible, year) + .012
         drawn, edges = tree_geometry(rows, lay, visible, year, opts)
-        factor = min(1., available_top / max(extent, .001),
-                     tree_horizontal_factor(rows, lay, drawn, edges))
-        # With no title, reclaim the upper margin by modestly enlarging
-        # the vertical scale. Keep the horizontal fit and the bottom anchor,
-        # so names, rings and line weights retain their reference sizes.
-        # Limit expansion to 10% of the fitted height on sparse trees and
-        # preserve the existing safety inset above the highest visible box.
-        vertical_factor = factor
-        if not opts['show_title']:
-            vertical_factor = min(factor * 1.10, 1. / max(extent, .001))
+        # Horizontal fitting must not leave the vertical area unused. Keep
+        # the shared time scale and reserve the title band independently.
+        factor = tree_horizontal_factor(rows, lay, drawn, edges)
+        vertical_factor = min(1., available_top / max(extent, .001))
         tw, th = w * factor, h * vertical_factor
         tx, ty = (w - tw) / 2, h - th
         # Clip independently of the title; clickable regions follow the
@@ -2309,7 +2699,8 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
         p = Painter(cr, tw, th, pango, opts, dot_scale=.42, hit_regions=hit_regions,
                     hit_offset=((width - w) / 2 + tx, (height - h) / 2 + ty),
                     line_scale=generation_line_scale(n - 1),
-                    hit_clip=(-tx, band - ty, w - tx, h - ty), font_family=family)
+                    hit_clip=(-tx, band - ty, w - tx, h - ty), font_family=family,
+                    selected_person_id=selected_person_id)
         try:
             # Collect actual text bounds during the existing drawing pass;
             # do not remeasure text or run a second layout pass.
@@ -2327,7 +2718,7 @@ def paint(cr, width, height, payload, pango=None, options=None, fit_preview=True
                        top_generation=pos.generation == n - 1)
             for edge in edges:
                 p.arrow(edge.points, arrival_side=edge.side, target_size=edge.size,
-                        kind=edge.kind, owners=edge.owners, controls=edge.controls)
+                        kind=edge.kind, owners=edge.owners, controls=edge.controls, dashed=edge.dashed)
         finally:
             cr.restore()
         if opts['show_title']:
@@ -2724,7 +3115,7 @@ def paint_legend(cr, width, height, pango=None, options=None):
         p.line([(.255, .605), (.31, .61), (.46, .61), (mid - .013, divorce - .011)], lw=.65)
         p.text(.15, .548, _('Missing dates'), 13)
         p.line([(.225, .548), (.32, .58)], lw=.65)
-        # One tick per other family, following source family order.
+        # One tick per other family, following Gramps family order.
         # Explain the marks even when they are disabled in the tree settings.
         for yy, label in ((wedding + .032, _('Previous family')),
                           (wedding - .032, _('Subsequent family'))):
@@ -2749,7 +3140,7 @@ def paint_legend(cr, width, height, pango=None, options=None):
             p.text(xx + .038, .485, label, 14, 'left', max_width=width)
         p.text(.12, .442, _('Children'), 15, 'left')
         for j, (state, color, label) in enumerate(states):
-            y = .399 - j * .047
+            y = .399 - j * .045
             height = .029 * .85
             # Center each example within its row, including its triangle.
             used = height * (.33 if state == 'n' else CHILD_BAR_FRACTIONS[state])
@@ -2761,6 +3152,13 @@ def paint_legend(cr, width, height, pango=None, options=None):
                 tip = base - height * .28
                 p.arrow([(.095, tip), (.105, tip - .013), (.145, tip - .011)])
             p.text(.16, y, label, 14, 'left', .81)
+        # Align the relationship example with the child glyph and label columns.
+        y = .081
+        width, height = .037 * .85, .029 * .85
+        p.rect(.095 - width / 2, y - height / 2, width, height, male,
+               rounded=True, hatched=True)
+        p.arrow([(.095 + width / 2 + .004, y), (.130, y), (.145, y)], dashed=True)
+        p.text(.16, y, _('Non-biological parental relationship'), 14, 'left', .81)
         p.text(.05, .055, _('Date prefixes: ~ estimated, < before, > after, ? unknown.'), 12, 'left')
         p.text(.05, .033, _('Dashed empty box: insufficient dates; one edge tick per other family.'), 12, 'left')
     finally:

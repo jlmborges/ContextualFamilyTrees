@@ -2,7 +2,213 @@
 
 [README.md](README.md) ● [Help.md](Help.md) ● [DEVELOPMENT.md](DEVELOPMENT.md)
 
-Development notes for 1.0.0 Stable. The 1.0.0 baseline was based on 0.9.3_dev08 and tested with Gramps 6.0.8. The final source archive is based on RC11.
+Development build 1.1.0 dev31 — compact details, represented parent relationships and numeric-only defaults. Registration is set to 1.1.0 (BETA).
+
+## 1.1.0 dev31 — Compact details and numeric-only defaults
+
+- Keep the original panel spacing, margins, buttons and label styles. Combine name/ID and event date/place, and show one line for each represented parent with the original relationship type. Use the same child-family record selection as the graphical biological classification; exclude the extra ancestry generation and collapsed duplicate rows. Preserve the existing own-family listing.
+- Restore defaults only resets the numeric visual controls, including numeric annotation controls and the manual time scale; preserve Auto/manual mode, all checkboxes, font, annotation text and parental family ordering. No changes to export defaults or saved preference validation.
+- Update Help and translations. Live Gramps validation remains pending.
+
+## 1.1.0 dev30 — Non-modal details and keyboard pan
+
+- Make the person details popover non-modal so a pointer press outside it reaches the CFT canvas; the existing press handler closes the popover and can immediately start a drag. Esc closes the panel from the canvas or popover. Existing double-click navigation, selection highlight and anchor geometry retained.
+- Make the canvas keyboard-focusable, grant focus on a primary click or wheel zoom, and pan by 40 viewport pixels in the arrow-key direction only when the focused, active canvas is enlarged. Existing viewport bounds apply; modified keys and keys in other widgets are not intercepted. The same interaction is available in the independent legend.
+- Update Help in both languages and the Changelog. No change to drawing, settings, navigation targets or export. Live GTK/Gramps interaction remains to be verified.
+
+## 1.1.0 dev29 — Details panel placement
+
+- Anchor the GTK details popover to the visible bounds of the clicked person box or child glyph, rather than to the mouse pointer. Use the nearest matching glyph for name-label clicks; transform the hit region through the current zoom/pan, and prefer the side with more space. GTK retains its window-constrained placement fallback. No viewport, hit-testing, drawing, settings or export changes.
+- Standalone coordinate tests cover unzoomed and zoomed/panned views, clipped glyphs, repeated IDs and label clicks. Live Gramps placement remains to be tested.
+
+## 1.1.0 dev28 — Selection highlight and relationship types
+
+- Preserve the original serialized Gramps relationship type separately for father and mother in each parental family of the normalized snapshot. Missing parents occupy a None slot. Retain the existing family-level biological flag, eligibility, ordering and child-symbol encoding unchanged.
+- Double the original outline thickness of every visible adult box and child symbol with the inspected person's ID while their details popover is open. Selection is local to the interactive canvas; closing the popover or resetting the interaction clears it. Export, legend, fills, hatching, arrows, hit geometry and layout are unchanged.
+- Standalone Cairo checks: unselected rendering is pixel-identical to dev27 on the repeated-ancestor test; hit regions remain identical with or without selection; repeated adult boxes, child symbols, mixed relationships and dashed boxes highlight. Mocked adapter and controller checks passed. Live Gramps interaction remains to be tested.
+
+## 1.1.0 dev27 — Title baseline calibration
+
+- Preserve the established visual title size at factor 1.0 by changing the underlying reference from 16 to 20.8 (16 × 1.3). The title fitting, reserved band and font policy remain unchanged. Existing explicit factors are not rewritten; use 1.0 for the reference size.
+
+## 1.1.0 dev26 — Clearance above the union line
+
+- When a dated union line is drawn, raise the entire name block slightly if there is sufficient free space. Respect measured ink, line thickness, box boundaries and local obstacles, keeping aligned partner names aligned. Existing name spacing, date/age positioning, fonts and other preferences remain unchanged.
+
+## 1.1.0 dev25 — Title size default
+
+- Set Title font size factor to 1.0 for new preferences and Restore defaults. Existing saved values remain unchanged until explicitly reset. No other visual default or drawing logic changes.
+
+## 1.1.0 dev24 — Name-line readability
+
+- Slightly increase the measured gap between the two name lines when space permits, moving only the upper line. Preserve existing box and ring clearances, aligned name blocks, font sizes, date and age positions, and compact fallback behavior.
+- Verify every shared visual default and the generation default against 1.0.0 RC14. Keep Enable single-person roots disabled and Biological parents first; retain the Restore defaults exception for interaction hints. No preference value changes are required.
+
+## 1.1.0 dev23 — Individual versus family root
+
+- Individual root: no selected family, no child glyphs, disabled family menu. All own families appear as centred edge ticks (without a before/after reference).
+- Family root: selected complete or single-parent family, with children. Both single-person layouts remain centred. The action is available for any eligible own family.
+- Automatic navigation selects the first eligible own family, or the individual when none exists; preserve the original complete-couple mode and parental fallback when the setting is disabled.
+- Rename the setting to Enable single-person roots; keep its stored key and default. Remove the obsolete projected-family caption and update documentation and translations.
+
+## 1.1.0 dev22 — Missing partner label
+
+- Use “No partner recorded” rather than “Unknown partner” when an own family has no identified partner. This describes the available data without inferring the existence or absence of a partner.
+- Update both Help guides and all seven translation catalogs. No changes to data selection, root navigation or chart rendering.
+
+## 1.1.0 dev21 — Family details and setting label
+
+- Display every own family once, in Gramps family order, headed by “Family – {relationship}” using the recorded relationship type. Include unmarried and single-parent families, with marriage dates and places when recorded.
+- Rename the display setting to “Enable individual root representation”; retain its preference key, default and behavior.
+- Update both Help guides, README and all seven translation catalogs. Chart rendering, parental family selection and root navigation remain unchanged.
+
+## 1.1.0 dev20 — Context-sensitive root actions
+
+- When individual roots are enabled, show the couple-root action only if the selected person has an identified partner in an own family; otherwise the individual-root button uses the full width. Reuse the existing details-panel family scan, without adding any read or ancestry traversal to chart construction.
+- Revalidate own-couple eligibility at action time. If a record edit removes the last partner of an explicit couple root, return to automatic individual-root navigation. Keep the original parental fallback when the setting is disabled, and default double-click behavior unchanged.
+- Update both Help guides and README. No renderer or translation string changes.
+
+## 1.1.0 dev19 — Enable individual root
+
+- Rename the existing display option to Enable individual root. Retain the stored preference key and default. When disabled, restore original couple-based root navigation and the original Set as CFT root action; when enabled, offer both individual and couple root actions.
+- When the option is turned off, clear explicit root mode and reselect the corresponding complete family when possible; otherwise use the usual parental fallback. Reject stale explicit navigation actions when disabled.
+- Reduce the details panel's minimum content width from 540 to 400 pixels. Keep the two buttons equal-width when available, and retain wrapping for long details.
+- Update both Help guides and all seven translation catalogs. The CFT drawing and relationship logic are unchanged.
+- Validation: 12 feature-gate and preference-transition checks (including clearing the explicit mode and preserving the selected family where possible); Python syntax checked and all seven MO catalogs verified. Native Gramps/GTK testing remains pending.
+
+## 1.1.0 dev18 — Individual-root child caption
+
+- Place the individual/couple root actions side by side in an equal-width GTK row, below the full-width Edit person action.
+- When the explicit individual root has children in the selected family and an identified hidden partner, draw a localized “Children with {partner}” caption below the child symbols. Use the partner's recorded display name; do not normalize or traverse the partner's ancestry. Omit the caption for standalone roots, families without children, and families without an identified partner.
+- Fit the complete caption using the existing font style, and reserve its measured ink for the root label fallback and existing vertical envelope. No other drawing or navigation changes.
+- Update both Help guides and all seven translation catalogs.
+- Validation: 36 caption renderings across short and normal lifespans, depths 2/4/7 and both root positions using standalone Cairo; caption bounds, separation and text checked. 18 no-caption drawings matched dev17 pixel for pixel. Seven compiled translation catalogs verified. Native Gramps/GTK/Pango testing remains pending.
+
+## 1.1.0 dev17 — Explicit individual and couple root
+
+- Add two root actions to the details panel, including for the current root. Explicit root mode is local to the selected person and Gramplet instance, retained through family selection and refresh, and reset on navigation to a different person or database. Double-click retains default navigation and the global setting is unchanged.
+- In explicit individual mode, project only the chosen member of the selected family; retain the full original record separately. List only the individual's own families in Gramps order. Show exactly the selected family's children, using the original pair and relationship classification, without displaying the partner or the partner's ancestry. Standalone individuals retain an empty child strip.
+- Include the explicit mode and internal root key in snapshot identity; preserve the existing renderer and ordinary couple/single-parent paths. Explicit couple mode retains the original eligible parental fallback where no complete own family exists.
+- Update both Help guides and all seven translation catalogs.
+- Validation: 108 explicit individual-root synthetic snapshot/preprocessing scenarios, 10 local navigation transitions, 72 headless Cairo renders with hit-region verification across visible depths 2–7, and all 1,752 previous selection/retention scenarios. Seven compiled translation catalogs verified. Native Gramps/GTK testing remains pending.
+
+## 1.1.0 dev16 — Eligibility and navigation audit
+
+- Fix an eligibility bypass: refreshing a previously selected root could retain an ineligible parental family via the existing root-retention path. Apply the same exclusion to retained roots, root menu choices for the active child, and explicitly requested snapshots. Preserve the active person's own unions and explicit navigation to other unrelated unions of the displayed partners.
+- Read relationship values only for identified parents. Clarify comments separating ancestry eligibility, binary graphical classification and child membership; preserve the selection order and all graphical behavior from dev15.
+- Update the parental-order tooltip and no-root message, all seven translation catalogs, and both Help guides. Historical changelog entries are retained.
+- Validation: 1,554 synthetic selection and dev14 classification/child-membership regression checks, plus 198 root-selection checks (including reproduction of the dev15 retained-root bypass, all three ordering policies, own unions, individual roots, mixed links, and explicit ineligible snapshot rejection). All Python files parse, seven MO catalogs verified. Native Gramps/GTK testing remains pending.
+
+## 1.1.0 dev15 — Parental family eligibility
+
+- Exclude families from ancestral selection only if every identified parent has a Sponsored or None relationship. Unknown remains eligible. A mixed family with at least one eligible parent remains eligible, with the original recorded pair and classification.
+- Preserve the existing ordering policies, first-family tie breaking, and all recorded child memberships, symbols and relationship classification. No rendering, database, or preference changes.
+- Update both Help guides and release notes.
+- Validation: 1,554 synthetic adapter selection checks across all three ordering policies, relationship pairs, single-parent families and multiple-family permutations. Child memberships, ordering and binary classification match dev14. Python syntax checked. Native Gramps testing remains pending.
+
+## 1.1.0 dev14 — Date range labels
+
+- Preserve both recorded year bounds for birth and death range labels independently of the existing representative years and date certainty flags. Prefer the full range, abbreviate the second year within the same century only if needed, and fit the text rather than ellipsizing an endpoint.
+- Keep lifespan geometry, age rules, non-range date formatting, wedding/split symbol conventions and the native Gramps detail panel unchanged. The panel already uses Gramps' date displayer for original dates. Marriage/split ranges are not introduced as new text labels.
+- Update both Help texts.
+- Validation: 108 standalone Cairo renders across 2–7 levels, both root modes, 3 canvas sizes and 3 width factors; date-label fitting (including same- and cross-century ranges), no ellipsized range endpoints and unchanged representative birth/death years checked. Gramps/Pango interactive validation is pending.
+
+## 1.1.0 dev13 — Lighter Unknown gender fill
+
+- Change the CFT Unknown fill from #E8E8E8 to #EBEBEB. No other functional changes. Preserve native Gramps colors.
+
+## 1.1.0 dev12 — Softer Unknown gender fill
+
+- Change the CFT Unknown fill from #D9D9D9 to #E8E8E8. No other functional changes. Preserve native Gramps colors.
+
+## 1.1.0 dev11 — Unknown gender color
+
+- Change only the CFT Unknown fill from white to light grey (#D9D9D9), including person boxes, child glyphs, rings and the legend. Keep white dashed boxes for insufficient temporal information.
+- Preserve the native Gramps palette option, fallback behavior, other CFT colors and all layout logic. Update the README and both Help texts.
+- Validate color mapping, native palette overrides and unchanged white dashed boxes with standalone Cairo. Native Gramps visual validation remains pending.
+
+## 1.1.0 dev10 — Date readability and bounded generation spacing
+
+- Increase the preferred date/age row pitch from 0.040 to 0.050 of the reference box height; allow a minimum ink-to-ink separation based on measured text. Retain the existing name placement and date anchors, and improve consecutive metadata spacing for individual roots.
+- Cap the empty vertical gap between occupied generation envelopes at half the reference box height (a 1.5-reference-height pitch for full-height envelopes); centre the tree vertically if this leaves unused space. Retain the reference lifespan scale, title/footer margins, horizontal placement and existing ancestry/relationship semantics.
+- Validation: 216 standalone Cairo renders across 2–7 levels, complete and individual roots, sparse branches, automatic and manual spans, and three canvas sizes. Generation envelope gaps and hit-region availability checked; reviewed two sparse/two-level examples. Native Gramps/Pango validation remains pending.
+
+## 1.1.0 dev09 — Adaptive generation spacing
+
+- Budget a common reference lifespan-box height at the automatic time scale, allowing more clearance between occupied generation envelopes.
+- Distribute space between generations within fixed outer margins. Increasing the manual years per generation box reduces lifespan-box heights and increases inter-generation clearance without expanding the exterior margins. Keep root labels outside short boxes in the budget; reserve space above the top generation for names and ancestry markers.
+- Retain the compact GTK footer, existing horizontal layout, user font settings, single-root and non-biological representation rules.
+- Validation: 378 headless Cairo renderings covered two to seven visible levels, complete and individual roots, short lifespan, manual spans from 100 to 250 years and varied canvas sizes, font factors, box width and title settings. Generation gaps, outer margins and hit bounds checked. Native Gramps/GTK/Pango testing remains pending.
+
+## 1.1.0 dev08 — Vertical space and documentation
+
+- Reduce GTK footer margins without changing the citation font, link, or fit controls.
+- Reclaim surplus space between the tree and the database/date footer by measuring root ink, including labels outside short boxes, then shifting all generations together. Reuse reclaimed vertical space where the title band permits it; retain the footer text size and inter-generation layout.
+- Correct the README version headings and the location of Use Gramps gender colors (Display).
+- Validation: 108 paired headless Cairo renderings (two to seven visible levels, complete and individual roots, short lifespan, three canvas sizes and two font factors); hit-region identities and horizontal bounds preserved. Native GTK/Pango testing remains pending.
+
+## 1.1.0 dev07 — Single-root label spacing
+
+- Increase the vertical separation between the name and metadata in the individual-root label block, including compact placement and the below-box fallback. Retain the existing box geometry, name-line pitch, date-line pitch, font policy and couple rendering.
+- Confirm that both Help files retain the video tutorial URL introduced in dev06.
+- Validation: 25 headless Cairo placement checks passed (including one or two name lines, omitted metadata, compact boxes, below-box fallback and child strips); Python syntax checked. Native Gramps/Pango interactive testing remains pending.
+
+## 1.1.0 dev06 — Video tutorial
+
+- Add the YouTube tutorial link to the English and Portuguese Help files. No functional changes.
+
+## 1.1.0 dev05 — Legend alignment
+
+- Align the non-biological child glyph and label with the other child legend rows. Use the same symbol dimensions and font size. No change to the CFT drawing itself.
+
+## 1.1.0 dev04 — Child relationship pattern
+
+- Add clipped diagonal hatching to non-biological child glyphs without changing their gender color, dimensions, status triangles, or existing dashed arrow shafts. For no-news glyphs, hatch the primary triangle.
+- Determine the relationship for the actual parental family represented, including children with multiple recorded parental families. Retain the existing merged-couple policy for repeated unions; prefer the selected ancestral family for a connecting child and the representative record for others, then recorded family order.
+- Extend the existing legend relationship example and help text; no new translation strings.
+- Validation: Cairo rendering and all six parentage, couple, individual-root, order, settings and coexistence regression scripts passed; native Gramps testing remains pending.
+
+## 1.1.0 dev03 — Recorded parental relationships
+
+- Keep all recorded children and their source order. Each parental family is classified as biological only when every identified parent has a Birth relationship; Unknown and mixed relationships are non-biological for CFT.
+- Select the first parental family under the global ordering (biological first, non-biological first, or Gramps order). Preserve source order within each class and retain the actual recorded parent pair.
+- Cache snapshots by parental order as well as root identity and root mode. Retain all family memberships for offspring and descendant status. Legacy snapshots retain their existing biological input schema.
+- Carry the selected relationship classification through preprocessing to the connector shaft; the geometry and arrowhead remain unchanged. Single-root connectors follow the same rule.
+- Maintain the existing merged-couple representation, including its child sequences and representative family for repeated unions. No database changes.
+- Update the Help text, legend and translation catalogs; screenshots await native Gramps testing.
+- Validation: synthetic Gramps record interfaces exercised all three policies across several generations, mixed and Unknown relationships, exact single-parent root membership, parental fallbacks and cache projection. Cairo tests confirmed identical connector control points and arrowheads, with dashes only on the shaft; complete-couple regression images and hit regions match stable for biological-only inputs. The previous single-root geometry, child order, settings and coexistence checks pass. Seven updated translation catalogs were compiled and verified. Native interactive Gramps testing is pending.
+
+## 1.1.0 dev02 — Integrate the published stable release
+
+- The functional changes in the published 1.0.0 stable release were already integrated in dev01. Port the final comment review, consolidated stable release history, revised READMEs and Release MANIFEST into the 1.1 line.
+- Preserve the optional individual root, its navigation, cache behavior, exact selected-family sequence, geometry, settings and all seven development translation catalogs. The stable release is unchanged.
+- Isolate the working build under the CFTGrampletDev plugin ID and directory, using its own Python module names, preference manager (cft-gramplet-dev), and diagnostic log.
+- The Display screenshot in both Help guides is still from the stable release; the new checkbox is described in the text.
+- Validation: all executable drawing and genealogical logic matches dev01 after reversing the namespace changes. Complete-couple Cairo renderings and hit regions match the stable version; single-root geometry, family order and settings tests pass. Simulated co-installation confirms distinct plugin registrations and independent preference persistence. Actual dual installation in Gramps remains to be tested.
+
+## 1.1.0 dev01 — Integrate the release-candidate changes
+
+- Retain the single-root option (disabled by default), root selection, navigation, caching, the exact selected single-parent family, and the 1.0.05 individual-root label and connector geometry.
+- Adopt RC11's explicit per-family biological child sequence, merged-order behavior for repeated couples and chronological fallback for legacy snapshots. A selected single-parent root uses its exact child-reference sequence, not a merged sequence.
+- Apply RC11's 25-character name abbreviation default and adaptive Box width factor (0.5–3.0) with generation multipliers 1.50, 1.35, 1.20, 1.00. The single root uses the parental generation multiplier (1.35) and the expanded ancestry slot widths; its width remains equal to an individual box in the parental generation.
+- Port RC11's Settings layout, ancestry legend label, all seven translation changes and Help captures. Retain the individual-root control and Help instructions. The Display capture is from RC11, before the additional single-root checkbox; refresh it once the development build is visually validated.
+- Validation: complete-couple renders and hit regions match RC11 pixel for pixel in synthetic populated trees at all six ancestor-generation counts, with width factors 0.5, 0.7, 0.9, 1, 1.5, 2 and 3. Individual-root rendering tested for both sexes, exact single-parent family, standalone root, partial parent, recorded child order, glyph status and top-entry arrow. Settings persistence, Cancel and Restore defaults passed; GTK 3 English dialog minimum height is 582 px with the additional checkbox. All seven MO catalogs compiled and verified. Gramps/Windows interactive testing remains pending.
+
+## 1.0.04 — Individual-root geometry and labels
+
+Use the parental-generation box width for the single root. Reserve a vertical gap between the centred root and parental family by moving only the parental generation towards the grandparents when necessary. Keep name, date and age labels together inside the root box when possible, otherwise below it and its child strip, never above it. Preserve the selected child's normal status glyph in the parental strip; route the arrow from the glyph itself instead of forcing an ancestor triangle. Complete-root rendering and the release notes remain unchanged.
+
+## 1.0.03 — Optional individual root
+
+The Display preference `show_individual_root` defaults to false. When enabled, stored single-parent families are eligible roots alongside complete families; a person without an eligible family uses an internal standalone key, never a new database record. Single-parent roots filter child IDs by the exact selected family. The occupied root half is expanded horizontally to centre the parental family; the root person box is centred and the incoming arrow enters its top. Further ancestors retain the usual binary placement, including partial parental pairs. Cache keys include the root mode. Complete-family drawing and the disabled mode retain their previous behavior. Help text and translations are updated; screenshots remain pending. The 1.0.0 release notes are unchanged.
+
+## 1.0.02 — Root family order
+
+The initial root uses the first eligible family in the active person's stored Gramps order. The root menu merges the stored family lists of the displayed partners without duplicates, preserving both relative orders whenever compatible. Conflicts are resolved in favour of the active partner (father if neither is active); the selected family is retained. Explicit navigation and retained root selection still take precedence over the default. Root eligibility, parental fallback, incomplete-family filtering, merged ancestral pair navigation, marriage geometry and edge ticks are unchanged. The 1.0.0 release notes are unchanged.
+
+## 1.0.01 — Other family indicators
+
+Edge ticks count individual Gramps family records in their stored order, including records without an identified partner or marriage event. The selected root record is used exactly; complete ancestral pairs with repeated family records retain the existing chronological representative used for navigation; partial ancestral pairs use the selected biological parental record. The marriage geometry, existing preference key, root eligibility, combo box and navigation are unchanged in this step. Settings and legend translations and Help text are updated; Help screenshots await replacement. The 1.0.0 release notes are unchanged.
 
 Beta 0.9.0 was based on internal development build 1.0.59. The 1.0.x version numbers in the early historical notes below refer to internal builds, not to previous distributed releases. The current behavior is summarized in the data flow and post-0.9.0 development sections; historical descriptions may no longer apply.
 
@@ -14,19 +220,19 @@ The CFT visualization implements the design introduced in the 2019 paper in *Inf
 
 | Module | Responsibility |
 | --- | --- |
-| `CFTGramplet.gpr.py` | Gramps add-on registration and version metadata |
-| `CFTGramplet.py` | GTK interface, Gramps lifecycle, scene selection, navigation and dialogs |
-| `cft_gramps_adapter.py` | Read-only conversion of Gramps records to the CFT input schema |
-| `cft_preprocessing.py` | In-memory binary ancestry traversal, date estimates and child classification |
-| `cft_cairo_renderer.py` | Layout, glyphs, connectors, hit regions, legend and export |
-| `cft_viewport.py` | Independent zoom and pan geometry |
-| `cft_preferences.py` | Shared persistent preferences and change notifications |
-| `cft_person_details.py` | Recorded names, dates, places and marriages for contextual lookup |
+| `CFTGrampletDev.gpr.py` | Gramps add-on registration and version metadata |
+| `CFTGrampletDev.py` | GTK interface, Gramps lifecycle, scene selection, navigation and dialogs |
+| `cft_dev_gramps_adapter.py` | Read-only conversion of Gramps records to the CFT input schema |
+| `cft_dev_preprocessing.py` | In-memory binary ancestry traversal, date estimates and child classification |
+| `cft_dev_cairo_renderer.py` | Layout, glyphs, connectors, hit regions, legend and export |
+| `cft_dev_viewport.py` | Independent zoom and pan geometry |
+| `cft_dev_preferences.py` | Shared persistent preferences and change notifications |
+| `cft_dev_person_details.py` | Recorded names, dates, places and marriages for contextual lookup |
 
 ## Data flow and conventions
 
-1. The adapter follows the active person’s family handles to read only the required ancestor couples or single known biological parents, their biological children, and the family references needed to classify descendants. The scoped snapshot is reused for the same person and generation depth while database records and name formats are unchanged.
-2. Prefer the active person’s own complete unions. If none exists, use a complete biological parental couple and retain the selected child ID and name as focus metadata. If neither exists, no scene is constructed. For each valid root, preprocessing builds the binary couple slots, including one auxiliary generation. Partial ancestor pairs keep their known parent in the corresponding slot.
+1. The adapter follows the active person’s family handles to read only the required ancestor couples or single known parents, their recorded children, and the family references needed to classify descendants. The scoped snapshot is reused for the same person, root mode, parental family order and generation depth while database records and name formats are unchanged.
+2. Prefer the active person’s own complete unions. If none exists and individual-root mode is disabled, use the selected parental family if it is a complete couple, and retain the selected child ID and name as focus metadata. Individual-root mode also permits single-parent and standalone roots. If neither exists, no scene is constructed. For each valid root, preprocessing builds the binary couple slots, including one auxiliary generation. Partial ancestor pairs keep their known parent in the corresponding slot.
 3. The renderer draws visible couples or single ancestors once (type-3 collapse), then draws the connectors from the child anchors to the correct descendant boxes. The focus child is highlighted only in the root strip.
 4. The GTK controller manages the selected scene. Each viewport has its own zoom and pan; the inverse transform maps clicks to the renderer's hit regions. Person details are read directly from the database using stored handles.
 5. Export renders the full scene independently of the viewport. PNG and JPEG use resolved raster dimensions; PDF uses a vector surface. Export is initiated from the Gramplet, not the independent window.
@@ -37,7 +243,7 @@ Estimated dates are used only for drawing. Their certainty flags are preserved; 
 
 ## Runtime and maintenance
 
-- Keep the `CFTGramplet` directory intact when installing or updating it.
+- Keep the `CFTGrampletDev` directory intact when installing or updating the development build; do not replace the stable `CFTGramplet` directory.
 - The target is Gramps 6.0 with its GTK, Cairo, Pango and GdkPixbuf stack. No additional numerical or plotting libraries are required.
 - The generation count, visual options, export directory and export options are shared and persisted through the Gramps configuration manager. The first launch of version 1.0.8 uses the new common defaults (two ancestor generations); legacy per-view preferences are not imported.
 - Keep layout and rendering independent of GTK widget dimensions where possible. Changes to zoom must not affect exported files.
@@ -759,3 +965,9 @@ Before publishing, manually test GTK/Gramps: switch databases, select a complete
 - Rename WHATS_NEW.md to CHANGELOG.md and consolidate the final release features into one public release entry; retain intermediate development history here. Update README installation and upgrade instructions.
 - Preserve the RC11 application code, translations, Help, media and MANIFEST.beta packaging configuration unchanged. The optional single root remains in the separate 1.1 development line.
 - Source archive prepared for publication; distribution builds and Addon Manager listing checks remain separate.
+
+
+### 1.0.0 RC13–RC14 and published Stable (2026-12-16)
+
+- RC13 clarified the code comments and docstrings without functional changes. RC14 added the Release MANIFEST, preserving the existing MANIFEST.beta.
+- Release packages and all 24 listings for Gramps 5.2, 6.0 and 6.1 were verified. The published 1.0.0 stable installation and retained preferences were tested by the author in Gramps 6.0.8.

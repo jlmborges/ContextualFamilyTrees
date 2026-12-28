@@ -149,7 +149,7 @@ def displayed_family(h, w, ancestor, root_family_handle):
 
     Complete ancestral pairs use the same representative record as existing
     navigation when the CFT merges repeated unions. Partial pairs use the
-    child's actual biological parental family.
+    child's actual recorded parental family.
     """
     if root_family_handle is not None:
         return root_family_handle
@@ -181,8 +181,7 @@ def ordered_children(candidates, h, w, pair):
                 records.setdefault(family['handle'], family)
     ordered = []
     for family in records.values():
-        # The Gramps adapter supplies a pair-specific order to exclude
-        # non-biological child references and keep partial parentage correct.
+        # The Gramps adapter supplies the recorded sequence for each pair.
         by_pair = family.get('child_order_by_parents')
         if by_pair is not None:
             sequence = by_pair.get(pair, ())
@@ -200,6 +199,34 @@ def ordered_children(candidates, h, w, pair):
     return [by_id[pid] for pid in ordered] + sorted(
         missing, key=lambda p: (year(p['birth']) is None, year(p['birth']) or 0,
                                 month(p['birth']) or 0))
+
+
+def child_parent_record(child, pair, family_handle, ancestor_id):
+    """Resolve the recorded family used by the child symbol in this row.
+
+    Repeated unions with an identical parent pair share a child strip.
+    For the connecting child, prefer its selected ancestral family; for
+    other children, prefer the row's representative family. If it is not
+    among the child's records, fall back to the first matching record in
+    Gramps order.
+    """
+    records = [(fh, biological) for fh, parents, biological
+               in child.get('parent_relationships', ()) if parents == pair]
+    if records:
+        preferred = (child.get('parent_family_handle')
+                     if child['id'] == ancestor_id else family_handle)
+        return next((record for record in records if record[0] == preferred), records[0])
+    return None
+
+
+def child_is_biological(child, pair, family_handle, ancestor_id):
+    """Classify this child symbol; legacy inputs retain their original fallback."""
+    record = child_parent_record(child, pair, family_handle, ancestor_id)
+    if record is not None:
+        return record[1]
+    if (child.get('father') or '', child.get('mother') or '') == pair:
+        return child.get('parent_biological', True)
+    return True
 
 
 def other_marriages(person, spouse_id):
@@ -239,8 +266,16 @@ def person_fields(p, prefix, marriage, marriage_c, reference_year, max_age, avg_
               ('viva_m' if female else 'vivo_h'): None, f'pai_{prefix}': None, f'mae_{prefix}': None}
     if not p:
         return fields
+    if 'parent_biological' in p:
+        fields[f'parent_biological_{prefix}'] = p['parent_biological']
     b, d = year(p['birth']), year(p['death'])
     bc, dc = certainty(p['birth']), certainty(p['death'], death=True)
+    # Keep both recorded bounds for labels, separately from the legacy
+    # representative years/flags used by the lifespan geometry.
+    for event, field in (('birth', 'nasc'), ('death', 'last')):
+        value = p[event]
+        if value is not None and value.qualifier == 'range' and value.end_year is not None:
+            fields[f'{field}_{prefix}_range'] = (value.year, value.end_year)
     alive = p['alive'].upper()
     if alive in ('TRUE', '1'):
         alive = 'Y'
@@ -341,7 +376,7 @@ def adjust_spouses(r):
             r[m] = r[h]
 
 # Binary ancestry traversal.
-def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=95, avg_age=65, wed_age=20, minor_age=18, infant_age=5, root_family_handle=None):
+def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=95, avg_age=65, wed_age=20, minor_age=18, infant_age=5, root_family_handle=None, root_child_ids=None):
     """Build breadth-first binary couple slots and additional marriage records.
 
     The internal root slot and generation are both 1; the parent slots of
@@ -349,22 +384,24 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
     for the child-to-ancestor links at the upper boundary. Empty slots are
     retained. Recorded family and child order takes precedence over dates
     when supplied by the adapter. Legacy inputs retain date-based ordering.
+    A pure individual root has no child sequence; a single-parent family
+    may supply its exact recorded child sequence.
     Returns (couple_rows, other_marriages), including the legacy chronological
     marriage summary; the input people mapping is not modified.
     """
-    if not root_h or not root_m or root_h not in people or root_m not in people:
-        raise ValueError('Both root IDs must be known.')
+    root_h, root_m = root_h or '', root_m or ''
+    if not (root_h or root_m) or any(pid and pid not in people for pid in (root_h, root_m)):
+        raise ValueError('At least one root ID must be known; all supplied IDs must exist.')
     if not 1 <= generations <= 20:
         raise ValueError('generations must be between 1 and 20.')
     reference_year = reference_year or date.today().year
-    # Complete pairs show children biological to both partners. Partial
-    # ancestor pairs show children matching the same single biological parent.
-    # Membership includes non-main families and deduplicates repeated unions.
+    # Include all recorded children of each pair, not just children whose
+    # selected ancestry uses that pair. Keep the legacy snapshot input format.
     children_by_parents = {}
     descendant_ids = {p['id'] for p in people.values()
-                      if p.get('has_biological_descendants', False)}
+                      if p.get('has_descendants', p.get('has_biological_descendants', False))}
     for p in people.values():
-        for father, mother in {(f or '', m or '') for f, m in p['biological_parent_pairs']}:
+        for father, mother in {(f or '', m or '') for f, m in p.get('parent_pairs', p.get('biological_parent_pairs', ()))}:
             descendant_ids.update(x for x in (father, mother) if x)
             if (father or mother) and father != mother:
                 children_by_parents.setdefault((father, mother), []).append(p)
@@ -382,6 +419,10 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
         r = {'id': slot, 'ger': generation, 'cas': cas, 'cas_c': cas_c if has_couple else None,
            'cas_status': marriage['status'] if marriage else None, 'cas_split': split,
            'cas_split_c': ('s' if marriage and not marriage['split'] else split_c) if has_couple else None}
+        if slot == 1 and not has_couple:
+            r['individual_root'] = True
+            if isinstance(root_family_handle, tuple) and root_family_handle[0] == 'individual':
+                r['individual_only'] = True
         r.update(person_fields(h, 'h', cas, cas_c, reference_year, max_age, avg_age, wed_age))
         r.update(person_fields(w, 'm', cas, cas_c, reference_year, max_age, avg_age, wed_age))
         family_handle = displayed_family(h, w, people.get(ancestor_id),
@@ -389,7 +430,8 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
         for p, spouse, suffix in ((h, mid, 'h'), (w, hid, 'm')):
             # Explicit source family order takes precedence for graphical markers.
             if p is not None and 'families' in p:
-                before, after = family_tick_counts(p, family_handle)
+                before, after = ((0, len(p['families'])) if r.get('individual_only')
+                                 else family_tick_counts(p, family_handle))
                 r[f'family_before_{suffix}'] = before
                 r[f'family_after_{suffix}'] = after
             # Retain the chronological marriage fields and additional records
@@ -414,12 +456,34 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
                     r[f'cas{index}d_{suffix}'] = year(item['date'])
                     r[f'cas{index}s_{suffix}'] = item['spouse']
         if h or w:
-            children = ordered_children(children_by_parents.get((hid, mid), []),
-                                        h, w, (hid, mid))
+            child_pair = (hid, mid)
+            candidates = children_by_parents.get(child_pair, [])
+            if r.get('individual_only'):
+                children = []
+            elif slot == 1 and root_child_ids is not None:
+                # The adapter supplies the selected single-parent family's
+                # exact recorded child sequence; do not merge other unions.
+                by_id = {child['id']: child for child in candidates}
+                children = [by_id[pid] for pid in dict.fromkeys(root_child_ids)
+                            if pid in by_id]
+            else:
+                children = ordered_children(candidates, h, w, (hid, mid))
             r['child_ids'] = [p['id'] for p in children]
+            r['child_biological'] = [
+                child_is_biological(p, child_pair, family_handle, ancestor_id)
+                for p in children]
+            # Keep the actual recorded family behind each represented child
+            # symbol, using the same resolution as its biological flag.
+            r['child_parent_families'] = [
+                record[0] if (record := child_parent_record(p, child_pair, family_handle, ancestor_id)) else None
+                for p in children]
             r['filhos'] = len(children)
             r['genero'] = ''.join(p['sex'] for p in children)
-            r['status'] = ''.join(child_status(p, ancestor_id, descendant_ids, cas, reference_year, max_age, minor_age, infant_age) for p in children)
+            # The individual-root arrow does not confer ancestor status on
+            # the selected child. Preserve its actual child glyph; retain the
+            # ancestor ID itself for selecting the correct parental family.
+            glyph_ancestor = '' if generation == 2 and not (root_h and root_m) else ancestor_id
+            r['status'] = ''.join(child_status(p, glyph_ancestor, descendant_ids, cas, reference_year, max_age, minor_age, infant_age) for p in children)
         else:
             r.update(filhos=None, genero=None, status=None)
         adjust_spouses(r)
@@ -433,3 +497,23 @@ def compute(people, root_h, root_m, generations=5, reference_year=None, max_age=
                 queue.append((slot * 2 + side, generation + 1, father, mother,
                               person['id'] if father or mother else ''))
     return output, others
+
+
+def represented_parent_families(rows, visible_generations):
+    """Index the parental families of child symbols in the displayed CFT.
+
+    Like the renderer, draw only the first slot of each nonempty parent
+    pair. The extra ancestry generation and hidden duplicates do not
+    introduce unrelated parental families into the details panel.
+    """
+    result = {}
+    seen = set()
+    for row in rows[:2 ** visible_generations - 1]:
+        pair = (row.get('id_h'), row.get('id_m'))
+        if not any(pair) or pair in seen:
+            continue
+        seen.add(pair)
+        for pid, fh in zip(row.get('child_ids', ()), row.get('child_parent_families', ())):
+            if fh is not None:
+                result.setdefault(pid, {})[fh] = None
+    return {pid: tuple(families) for pid, families in result.items()}

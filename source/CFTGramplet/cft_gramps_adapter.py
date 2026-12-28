@@ -304,7 +304,7 @@ class ReadMetrics:
             r'\((?:get_(?:person|family|event)_from_handle|has_(?:person|family|event)_handle|'
             r'get_birth_or_fallback|get_death_or_fallback|event_from_ref|event_date|'
             r'vital_event|life_event_dates|normalized_date|to_calendar|read_person|'
-            r'read_union|biological_links|biological_parents)\)$')
+            r'read_union|family_links|parental_families)\)$')
         diagnostic_print(output.getvalue(), end='', flush=True)
 
 
@@ -380,10 +380,13 @@ class ScopedReader:
 
     Raw records are memoized only for this read. Normalized records are built
     only for the couples and their displayed children. Extra family links are
-    inspected to classify biological parentage and descendant status.
+    inspected to classify recorded parentage and descendant status.
     """
 
-    def __init__(self, db, metrics=None):
+    def __init__(self, db, metrics=None, individual_root=False, parental_family_order="biological", force_single=False):
+        self.individual_root = individual_root
+        self.force_single = force_single
+        self.parental_family_order = parental_family_order
         measured_db = MeasuredDatabase(db, metrics) if metrics is not None else db
         self.db = SnapshotCachedDatabase(measured_db, metrics)
         self.metrics = metrics
@@ -391,6 +394,8 @@ class ScopedReader:
         self.families = {}
         self.family_data = {}
         self.links = {}
+        self.link_relation_types = {}
+        self.ineligible_parent_links = {}
         self.child_orders = {}
         self.parents = {}
         self.warnings = []
@@ -460,62 +465,91 @@ class ScopedReader:
         status = split_status or ('M' if has_marriage or is_married else 'O')
         return {'id': family.get_gramps_id(), 'father': hid, 'mother': mid, 'date': marriage, 'split': split, 'status': status}
 
-    def biological_links(self, handle):
-        """Map child handles to biological parent handle pairs in this family."""
+    def family_links(self, handle):
+        """Map children in Gramps order to the recorded parent pair and Birth flag.
+
+        A missing parent is not a relationship. A mixed pair is classified
+        as non-biological if either identified parent's relation is not Birth.
+        A family is eligible for ancestry if at least one identified parent
+        has a relation other than Sponsored or None. All child links remain.
+        """
         if handle not in self.links:
             links = {}
+            relation_types = {}
+            ineligible = set()
             family = self.family(handle)
             if family is not None:
                 fh, mh = family.get_father_handle(), family.get_mother_handle()
                 father = fh if self.person(fh) is not None else ''
                 mother = mh if self.person(mh) is not None else ''
-                for ref in family.get_child_ref_list():
-                    if not ref.ref or not self.db.has_person_handle(ref.ref):
-                        continue
-                    f = father if ref.get_father_relation() == ChildRefType.BIRTH else ''
-                    m = mother if ref.get_mother_relation() == ChildRefType.BIRTH else ''
-                    if f or m:
-                        links.setdefault(ref.ref, []).append((f, m))
+                if (father or mother) and father != mother:
+                    for ref in family.get_child_ref_list():
+                        if not ref.ref or not self.db.has_person_handle(ref.ref):
+                            continue
+                        # Keep the first recorded child reference, as before.
+                        if ref.ref in links:
+                            continue
+                        # Keep father and mother in fixed positions, including a
+                        # missing parent. Preserve the Gramps type (including
+                        # custom values) separately from the graphical flag.
+                        parent_types = (ref.get_father_relation() if father else None,
+                                        ref.get_mother_relation() if mother else None)
+                        relation_types[ref.ref] = tuple(
+                            relation.serialize() if hasattr(relation, 'serialize') else relation
+                            for relation in parent_types)
+                        relations = tuple(relation for parent, relation in zip((father, mother), parent_types)
+                                          if parent)
+                        biological = all(relation == ChildRefType.BIRTH for relation in relations)
+                        links[ref.ref] = ((father, mother), biological)
+                        # Evaluate eligibility independently of the graphical
+                        # classification. Missing parents never count as eligible.
+                        if all(relation == ChildRefType.SPONSORED or relation == ChildRefType.NONE
+                               for relation in relations):
+                            ineligible.add(ref.ref)
             self.links[handle] = links
+            self.link_relation_types[handle] = relation_types
+            self.ineligible_parent_links[handle] = ineligible
         return self.links[handle]
 
-    def biological_child_order(self, handle):
-        """Return source child order for each biological parent pair in a family."""
+    def family_child_order(self, handle):
+        """Return the recorded sequence, including non-biological children."""
         if handle not in self.child_orders:
             orders = {}
-            # biological_links iterates the original Gramps child reference list.
-            for child, pairs in self.biological_links(handle).items():
+            for child, (parents, _biological) in self.family_links(handle).items():
+                pair = tuple(self.person_id(h) for h in parents)
                 child_id = self.person_id(child)
-                for father, mother in dict.fromkeys(pairs):
-                    pair = (self.person_id(father), self.person_id(mother))
-                    if child_id:
-                        orders.setdefault(pair, []).append(child_id)
+                if child_id:
+                    orders.setdefault(pair, []).append(child_id)
             self.child_orders[handle] = {pair: tuple(ids) for pair, ids in orders.items()}
         return self.child_orders[handle]
 
-    def biological_parents(self, handle):
+    def parental_families(self, handle):
+        """Select the first eligible family under the global ordering rule.
+
+        Retain all recorded pairs for child membership, even ineligible ones.
+        Python's min() returns the first minimum in Gramps order, so ties
+        within either relationship class retain the source order.
+        """
         if handle not in self.parents:
             person = self.person(handle)
-            order = dict.fromkeys([person.get_main_parents_family_handle(),
-                                   *person.get_parent_family_handle_list()])
-            biological = [(f, m) for family in order
-                          for f, m in self.biological_links(family).get(handle, ())]
-            complete = list(dict.fromkeys((f, m) for f, m in biological
-                                          if f and m and f != m))
-            if len(complete) > 1:
-                self.warn(handle, f'{person.get_gramps_id()}: multiple biological parental couples; one selected')
-            # Prefer complete biological parentage; otherwise keep the first
-            # recorded partial pair. Never combine unrelated partial records.
-            partial = next(((f, m) for f, m in biological if bool(f) != bool(m)), ('', ''))
-            self.parents[handle] = (complete[0] if complete else partial,
-                                    tuple(dict.fromkeys(biological)))
+            candidates = [(fh, *link) for fh in dict.fromkeys(person.get_parent_family_handle_list())
+                          if (link := self.family_links(fh).get(handle)) is not None]
+            eligible = [link for link in candidates
+                        if handle not in self.ineligible_parent_links[link[0]]]
+            if self.parental_family_order == 'biological':
+                selected = min(eligible, key=lambda link: not link[2], default=None)
+            elif self.parental_family_order == 'non_biological':
+                selected = min(eligible, key=lambda link: link[2], default=None)
+            else:
+                selected = next(iter(eligible), None)
+            self.parents[handle] = (selected or (None, ('', ''), True),
+                                    tuple(dict.fromkeys(pair for _fh, pair, _bio in candidates)))
         return self.parents[handle]
 
-    def has_biological_descendants(self, person):
+    def has_descendants(self, person):
         return any(person.handle in pair
                    for fh in person.get_family_handle_list()
-                   for pairs in self.biological_links(fh).values()
-                   for pair in pairs)
+                   for pair, _biological in self.family_links(fh).values())
 
     def read_person(self, handle):
         db = self.db
@@ -523,22 +557,30 @@ class ScopedReader:
         pid = person.get_gramps_id()
         birth, birth_date, birth_fallback = vital_event(db, person)
         death, death_date, death_fallback = vital_event(db, person, death=True)
-        parents, biological = self.biological_parents(handle)
-        # Retain the source of the selected biological parent pair, including
-        # partial pairs, without changing the existing parentage selection.
-        parent_family = next((fh for fh in dict.fromkeys([
-            person.get_main_parents_family_handle(),
-            *person.get_parent_family_handle_list()])
-            if any(parents) and parents in self.biological_links(fh).get(handle, ())), None)
+        (parent_family, parents, biological), parent_pairs = self.parental_families(handle)
         parents = tuple(self.person_id(h) for h in parents)
-        biological_pairs = tuple((self.person_id(f), self.person_id(m))
-                                 for f, m in biological)
+        parent_pairs = tuple((self.person_id(f), self.person_id(m)) for f, m in parent_pairs)
+        # Keep the binary relationship classification for every recorded parental
+        # family, including those excluded from ancestral selection. A child may
+        # be biological in one family and non-biological in another.
+        parent_relationships = tuple(
+            (fh, tuple(self.person_id(h) for h in link[0]), link[1])
+            for fh in dict.fromkeys(person.get_parent_family_handle_list())
+            if (link := self.family_links(fh).get(handle)) is not None)
+        # Preserve the exact relationship types for every recorded family,
+        # in father/mother order, alongside the existing binary classification.
+        parent_relation_types = tuple(
+            (fh, pair, self.link_relation_types[fh][handle])
+            for fh, pair, _biological in parent_relationships)
         p = {'id': pid, 'handle': person.handle, 'name': displayer.display(person), 'sex': {Person.MALE: 'M', Person.FEMALE: 'F', Person.OTHER: 'O'}.get(person.get_gender(), 'U'),
            'birth': birth_date, 'death': death_date, 'life_events': life_event_dates(db, person), 'alive': 'N' if death is not None else 'Y',
            'birth_fallback': birth.handle if birth_fallback else None, 'death_fallback': death.handle if death_fallback else None,
            'father': parents[0], 'mother': parents[1],
-           'biological_parent_pairs': biological_pairs,
-           'has_biological_descendants': self.has_biological_descendants(person),
+           'parent_pairs': parent_pairs,
+           'parent_relationships': parent_relationships,
+           'parent_relation_types': parent_relation_types,
+           'parent_biological': biological,
+           'has_descendants': self.has_descendants(person),
            'parent_family_handle': parent_family, 'families': [], 'marriages': []}
         # Read name components separately from the user's display format.
         primary = person.get_primary_name()
@@ -555,9 +597,11 @@ class ScopedReader:
             if not f:
                 continue
             partner = f['mother'] if f['father'] == pid else f['father'] if f['mother'] == pid else ''
+            # Keep each family record in Gramps order, independently of the
+            # merged partner records used for marriage geometry.
             if pid in (f['father'], f['mother']):
                 p['families'].append({'handle': fh, **f,
-                                      'child_order_by_parents': self.biological_child_order(fh)})
+                                      'child_order_by_parents': self.family_child_order(fh)})
             if partner:
                 m = {'spouse': partner, 'date': f['date'], 'split': f['split'], 'status': f['status']}
                 existing = next((x for x in p['marriages'] if x['spouse'] == partner), None)
@@ -579,64 +623,114 @@ class ScopedReader:
             return family
         return None
 
+    def root_pair(self, fh):
+        """Resolve an eligible root without inventing a Gramps family record."""
+        if isinstance(fh, tuple):
+            if len(fh) != 2 or fh[0] != 'individual' or not (self.individual_root or self.force_single):
+                return None
+            person = self.person(fh[1])
+            if person is not None and (self.force_single or not any(
+                    pair and person.handle in pair
+                    for pair in (self.root_pair(f) for f in person.get_family_handle_list()))):
+                return ('', person.handle) if person.get_gender() == Person.FEMALE else (person.handle, '')
+            return None
+        family = self.family(fh) if self.individual_root else self.complete_root_family(fh)
+        if family is None:
+            return None
+        father, mother = (h if self.person(h) is not None else '' for h in
+                          (family.get_father_handle(), family.get_mother_handle()))
+        return (father, mother) if (father or mother) and father != mother else None
+
+    def root_record(self, fh):
+        """Return menu/snapshot metadata, including a standalone person root."""
+        if isinstance(fh, tuple):
+            father, mother = self.root_pair(fh)
+            pid = self.person_id(father or mother)
+            return {'id': pid, 'father': self.person_id(father), 'mother': self.person_id(mother),
+                    'date': None, 'split': None, 'status': 'O', 'root_child_ids': []}
+        return self.family_record(fh)
+
     def root_families(self, active):
-        """Prefer the person's own complete unions; otherwise their biological parents."""
+        """Use stored family order; retain parental fallback in the original mode."""
         self.persons[active.handle] = active
+        if self.force_single:
+            return [('individual', active.handle)], None
         roots = []
         for fh in dict.fromkeys(active.get_family_handle_list()):
-            family = self.complete_root_family(fh)
-            if family is not None and active.handle in (family.get_father_handle(), family.get_mother_handle()):
+            pair = self.root_pair(fh)
+            if pair and active.handle in pair:
                 roots.append(fh)
         if roots:
             return roots, None
-        (father, mother), _ = self.biological_parents(active.handle)
+        if self.individual_root:
+            # This internal key is never written to Gramps.
+            return [('individual', active.handle)], None
+        (fh, (father, mother), _biological), _pairs = self.parental_families(active.handle)
         if father and mother and father != mother:
-            order = dict.fromkeys([active.get_main_parents_family_handle(),
-                                   *active.get_parent_family_handle_list()])
-            for fh in order:
-                if (father, mother) in self.biological_links(fh).get(active.handle, ()):
-                    return [fh], active.get_gramps_id()
+            return [fh], active.get_gramps_id()
         return [], None
 
+    def excluded_parental_root(self, active, fh):
+        """Reject an ineligible parental link, not the person's own unions.
+
+        Explicit root choices may include other unions of the displayed
+        partners. Only exclude a family recorded for this active child with
+        exclusively Sponsored/None links. An individual key is not a family.
+        """
+        if not fh or isinstance(fh, tuple):
+            return False
+        if fh not in active.get_parent_family_handle_list():
+            return False
+        self.family_links(fh)
+        return active.handle in self.ineligible_parent_links[fh]
+
     def root_selection(self, active, preferred_handle=None, retain=False):
-        """Choose an eligible complete family and merge both partners' stored orders."""
+        """Choose an eligible family and merge both partners' stored orders."""
         roots, _focus_id = self.root_families(active)
         if not roots:
             return None, []
-        if (preferred_handle in roots or (retain and preferred_handle
-                and self.complete_root_family(preferred_handle) is not None)):
+        if isinstance(roots[0], tuple):
+            # A pure individual root is not associated with any family.
+            selected = roots[0]
+            record = self.root_record(selected)
+            father, mother = (self.person(h) for h in self.root_pair(selected))
+            return selected, [(selected, record, displayer.display(father) if father else '',
+                               displayer.display(mother) if mother else '')]
+        if (preferred_handle in roots or (retain and preferred_handle and not isinstance(preferred_handle, tuple)
+                and self.root_pair(preferred_handle) is not None
+                and not self.excluded_parental_root(active, preferred_handle))):
             selected = preferred_handle
         else:
             selected = roots[0]
-        family = self.complete_root_family(selected)
-        if family is None:
+        partners = self.root_pair(selected)
+        if partners is None:
             return None, []
-        partners = (family.get_father_handle(), family.get_mother_handle())
         ordered_partners = partners[::-1] if active.handle == partners[1] else partners
-        handles = merge_family_order(*(self.person(h).get_family_handle_list() for h in ordered_partners))
+        handles = merge_family_order(*(self.person(h).get_family_handle_list() if h else ()
+                                       for h in ordered_partners))
         if selected not in handles:
             handles.append(selected)
         choices = []
         for fh in handles:
-            family = self.complete_root_family(fh)
-            if family is None or not any(h in partners for h in
-                    (family.get_father_handle(), family.get_mother_handle())):
+            pair = self.root_pair(fh)
+            if (not pair or not any(h and h in partners for h in pair)
+                    or (fh != selected and self.excluded_parental_root(active, fh))):
                 continue
-            record = self.family_record(fh)
-            father = self.person(family.get_father_handle())
-            mother = self.person(family.get_mother_handle())
-            choices.append((fh, record, displayer.display(father), displayer.display(mother)))
+            record = self.root_record(fh)
+            father, mother = (self.person(h) for h in pair)
+            choices.append((fh, record, displayer.display(father) if father else '',
+                            displayer.display(mother) if mother else ''))
         return selected, choices
 
     def root_choices(self, active):
-        """List complete unions of the initial root couple without reading ancestry."""
+        """List eligible families of the initial root without reading ancestry."""
         return self.root_selection(active)[1]
 
     def read(self, active, generations, scope_index=None, root_handle=None):
         return finish_steps(self.read_steps(active, generations, scope_index, root_handle))
 
     def read_steps(self, active, generations, scope_index=None, root_handle=None):
-        """Collect complete root couples and known ancestors, including partial pairs.
+        """Collect eligible roots and known ancestors, including partial pairs.
 
         Optionally record the first internal depth at which each normalized
         record is required. This permits an exact shallower people/family
@@ -646,17 +740,33 @@ class ScopedReader:
         if root_handle is not None:
             # Explicit root handles are authorized by the controller's menu.
             # A partner's other union may not contain the active person.
-            if self.complete_root_family(root_handle) is None:
+            if (not roots or self.root_pair(root_handle) is None or
+                    (isinstance(roots[0], tuple) and root_handle not in roots) or
+                    (root_handle not in roots and self.excluded_parental_root(active, root_handle))):
                 raise ValueError('Selected family is no longer an eligible root.')
             if root_handle not in roots:
                 focus_id = None
             roots = [root_handle]
         queue = deque()
-        for fh in roots:
-            family = self.family(fh)
-            self.family_record(fh)
-            queue.append((family.get_father_handle(), family.get_mother_handle(), generations))
         required = {}
+        for fh in roots:
+            father, mother = self.root_pair(fh)
+            record = self.root_record(fh)
+            if isinstance(fh, tuple):
+                self.family_data[fh] = record
+            elif self.individual_root and not (father and mother):
+                # A single-parent family is a real family, with its exact children.
+                children = [self.person_id(child) for child, (parents, _biological)
+                            in self.family_links(fh).items() if (father, mother) == parents]
+                self.family_data[fh] = {**record, 'root_child_ids': children}
+            queue.append((father, mother, generations))
+        for fh in roots:
+            if self.individual_root and not isinstance(fh, tuple):
+                pair = self.root_pair(fh)
+                if not all(pair):
+                    for child, (parents, _biological) in self.family_links(fh).items():
+                        if pair == parents:
+                            required[child] = 1
         visited = set()
         while queue:
             yield None  # The number of ancestral couples is not known yet.
@@ -677,19 +787,20 @@ class ScopedReader:
                 required.setdefault(handle, depth)
             unions = dict.fromkeys(fh for handle in handles
                                    for fh in self.person(handle).get_family_handle_list())
+            if depth == 1 and isinstance(roots[0], tuple):
+                unions = ()
             for fh in unions:
-                # In a partial pair the other family member may be absent
-                # or may be a non-biological parent. Match biological links.
+                # Match the actual recorded family pair, including single parents.
                 family = self.family(fh)
                 if family is None or (father and mother and
                         (family.get_father_handle(), family.get_mother_handle()) != (father, mother)):
                     continue
-                for child, pairs in self.biological_links(fh).items():
-                    if (father, mother) in pairs:
+                for child, (parents, _biological) in self.family_links(fh).items():
+                    if (father, mother) == parents:
                         required.setdefault(child, depth)
             if remaining > 1:
                 for handle in handles:
-                    (f, m), _ = self.biological_parents(handle)
+                    (_fh, (f, m), _biological), _pairs = self.parental_families(handle)
                     queue.append((f, m, remaining - 1))
         # Deterministic snapshot iteration; child order is supplied separately.
         people = {}
@@ -719,8 +830,8 @@ def finish_steps(steps):
             return finished.value
 
 
-def snapshot_steps(db, person, generations, metrics=None, scope_index=None, root_handle=None):
-    steps = ScopedReader(db, metrics).read_steps(person, generations, scope_index, root_handle)
+def snapshot_steps(db, person, generations, metrics=None, scope_index=None, root_handle=None, individual_root=False, parental_family_order="biological", force_single=False):
+    steps = ScopedReader(db, metrics, individual_root, parental_family_order, force_single).read_steps(person, generations, scope_index, root_handle)
     if metrics is None or not PROFILE_SNAPSHOT:
         return (yield from steps)
     profile = cProfile.Profile()
@@ -734,8 +845,8 @@ def snapshot_steps(db, person, generations, metrics=None, scope_index=None, root
         yield progress
 
 
-def snapshot(db, person, generations, metrics=None, scope_index=None, root_handle=None):
-    return finish_steps(snapshot_steps(db, person, generations, metrics, scope_index, root_handle))
+def snapshot(db, person, generations, metrics=None, scope_index=None, root_handle=None, individual_root=False, parental_family_order="biological", force_single=False):
+    return finish_steps(snapshot_steps(db, person, generations, metrics, scope_index, root_handle, individual_root, parental_family_order, force_single))
 
 
 class SnapshotCache:
@@ -774,22 +885,23 @@ class SnapshotCache:
             self._person = person.handle
             self._name_format = name_format
 
-    def get(self, db, person, generations, metrics=None, root_handle=None):
-        return finish_steps(self.get_steps(db, person, generations, metrics, root_handle))
+    def get(self, db, person, generations, metrics=None, root_handle=None, individual_root=False, parental_family_order="biological", force_single=False):
+        return finish_steps(self.get_steps(db, person, generations, metrics, root_handle, individual_root, parental_family_order, force_single))
 
-    def get_steps(self, db, person, generations, metrics=None, root_handle=None):
+    def get_steps(self, db, person, generations, metrics=None, root_handle=None, individual_root=False, parental_family_order="biological", force_single=False):
         self.select_person(db, person)
         entries = self._entries
-        entry = self._entries.get(root_handle)
+        cache_key = (root_handle, individual_root, parental_family_order, force_single)
+        entry = entries.get(cache_key)
         reuse = entry is not None and entry[0] >= generations
         if metrics is not None:
             metrics.snapshot_reused = reuse
         if not reuse:
             index = {}
-            data = yield from snapshot_steps(db, person, generations, metrics, index, root_handle)
+            data = yield from snapshot_steps(db, person, generations, metrics, index, root_handle, individual_root, parental_family_order, force_single)
             entry = (generations, data, index)
-            if entries is self._entries and entries.get(root_handle, (0,))[0] < generations:
-                entries[root_handle] = entry
+            if entries is self._entries and entries.get(cache_key, (0,))[0] < generations:
+                entries[cache_key] = entry
         depth, data, index = entry
         if depth == generations:
             return data
