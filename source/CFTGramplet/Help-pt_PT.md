@@ -75,10 +75,6 @@ Uma árvore genealógica contextual (CFT) representa um casal de raiz e os seus 
 
 Por defeito, a CFT apresenta uma família na raiz. Quando o indivíduo selecionado não tem parceiro registado, o casal parental elegível é apresentado na raiz e o indivíduo é destacado entre os filhos.
 
-![Elizabeth Smith destacada entre os irmãos](media/RootWithoutPartner.png)
-
-*Esta opção está disponível apenas para indivíduos sem parceiro registado. Elizabeth Smith aparece destacada entre os irmãos. Com os pais de Elizabeth como casal de raiz, a árvore mostra mais uma geração de antepassados do que a representação com raiz individual, para o mesmo número de gerações configurado.*
-
 Em **Definições → Apresentação**, selecione **Ativar raízes de uma só pessoa**. No painel de informação, a opção **Definir como raiz da CFT** é substituída pelas seguintes opções:
 
 - **Definir como raiz familiar:** selecione uma família na lista pendente para apresentar os respetivos filhos. Esta opção está disponível quando o indivíduo constituiu pelo menos uma família, incluindo uma família monoparental.
@@ -203,5 +199,3 @@ A exportação inclui a árvore e, quando visíveis, o título, o rodapé e a an
 Borges, J. (2019). A contextual family tree visualization design. *Information Visualization*, 18(4), 439–454.
 
 [Ler o artigo científico (DOI)](https://doi.org/10.1177/1473871619845095)
-
-*Texto de ajuda de José Luís Cabral de Moura Borges, transferido para Markdown por Claude AI (Anthropic), traduzido para português com assistência do ChatGPT.*

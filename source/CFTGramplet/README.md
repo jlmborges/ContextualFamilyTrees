@@ -1,6 +1,6 @@
 # Contextual Family Trees (CFT) Gramplet
 
-[Project overview](https://github.com/jlmborges/ContextualFamilyTrees) ● [Help (English)](Help.md) ● [Help (Portuguese)](Help-pt_PT.md) ● [Changelog](CHANGELOG.md) ● [Development notes](DEVELOPMENT.md)
+[Project overview](https://github.com/jlmborges/ContextualFamilyTrees) ● [Help (English)](Help.md) ● [Help (Portuguese)](Help-pt_PT.md) ● [Changelog](CHANGELOG.md)
 
 **Version 1.1.0 Stable**
 
@@ -144,4 +144,3 @@ Borges, J. (2019). A contextual family tree visualization design.
 ## Feedback and development
 
 Feedback on usability, visualization correctness, stability and installation is welcome via the [Gramps forum discussion](https://gramps.discourse.group/t/introducing-the-contextual-family-tree-cft-gramplet-beta-0-9-0/10288) or [GitHub Issues](https://github.com/jlmborges/ContextualFamilyTrees/issues).
-For source organization, implementation notes and validation, see [DEVELOPMENT.md](DEVELOPMENT.md).
