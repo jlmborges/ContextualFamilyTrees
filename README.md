@@ -56,7 +56,6 @@ The source code and packaged add-ons are updated together for each release. The 
 - [User guide (English)](source/CFTGramplet/Help.md)
 - [User guide (Portuguese)](source/CFTGramplet/Help-pt_PT.md)
 - [Changelog](source/CFTGramplet/CHANGELOG.md)
-- [Development notes](source/CFTGramplet/DEVELOPMENT.md)
 
 ## Research reference
 
